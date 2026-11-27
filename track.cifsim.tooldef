@@ -1,0 +1,6 @@
+from "lib:cif" import cifsim;
+
+cifsim(
+    "track.cif",
+    "--stateviz=yes",
+);

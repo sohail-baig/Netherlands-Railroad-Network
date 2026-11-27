@@ -1,0 +1,212 @@
+enum BlockSide = BS_UP, BS_DOWN;
+enum DirectionOfTravel = DIR_NONE, DIR_UP, DIR_DOWN;
+enum Aspect = GREEN, YELLOW, RED;
+
+// The maximum speed
+type Speed = int[0..14];
+
+// User controlled: permitted direction of travel
+// Algebraic: usual maximum speed for this track section
+// Algebraic: next section (relative to direction of travel) is free
+// Permitted direction of travel may only be altered if
+
+// Cf. Dutch railway code (Regeling spoorverkeer), appendix 4.2.1 (main signals), Nr. 212a (yellow light).
+func Speed target_speed_from_next_max(Speed next_max):
+    return max(4, next_max);
+end
+
+// When coming from the DOWN side of a block, we are traveling to the UP side, and conversely.
+func DirectionOfTravel dir_from_block_side(BlockSide s):
+    return switch s:
+        case BS_UP: DIR_DOWN
+        case BS_DOWN: DIR_UP
+    end;
+end
+
+plant def SectionalDirectionLocking():
+
+    // Change the permitted direction of travel. Only permitted on blocks where there is no train.
+    // Not performed directly on a single block however, but instead on a whole section.
+    controllable c_lock_direction_up, c_lock_direction_down, c_release_direction; // should these events actually be controllable?
+
+    location Unlocked:
+        initial;
+        marked;
+        edge c_lock_direction_up goto LockedUp;
+        edge c_lock_direction_down goto LockedDown;
+
+    location LockedUp:
+        edge c_release_direction goto Unlocked;
+
+    location LockedDown:
+        edge c_release_direction goto Unlocked;
+
+end
+
+// Permissive through track section.
+//
+// Every track section has three associated speeds:
+// - The maximum entrance speed; no train may enter the section with a higher speed than this.
+//   If this is zero, then the section may (obviously) not be entered. Always lower than the internal maximum speed.
+// - The internal maximum speed; no train in the section may ride the track at a speed exceeding it, not even when
+//   entering the track.
+// - The target maximum speed: before the next track section (and hence its signal), the train should have decelerated
+//   to at most this speed, to prevent exceeding the next track section's absolute maximum speed or running a red light.
+//   Always lower than the internal maximum speed.
+//
+// Each section has one associated default maximum speed (entrance and internal). It is also parameterized with the
+// live maximum entrance speeds of the two adjacent track sections (which it uses to calculate the target maximum
+// speed).
+//
+//           travel direction UP
+//     DOWN >===================> UP
+//          ^
+//          \_ max entrance speed from DOWN
+//
+//          travel direction DOWN
+//     DOWN <===================< UP
+//                              ^
+// max entrance speed from UP _/
+//
+plant def Block(alg Speed default_max_speed; SectionalDirectionLocking s):
+
+    uncontrollable u_train_entered, u_train_left;
+
+    alg Speed internal_max_speed = default_max_speed;
+
+    alg DirectionOfTravel locked_direction =
+        switch s:
+            case Unlocked: DIR_NONE
+            case LockedUp: DIR_UP
+            case LockedDown: DIR_DOWN
+        end;
+
+    location Free:
+        initial;
+        marked;
+        edge u_train_entered goto Occupied;
+        // When should we allow the direction to be changed?
+        edge s.c_lock_direction_up, s.c_lock_direction_down, s.c_release_direction;
+
+    location Occupied:
+        edge u_train_left goto Free;
+
+end
+
+func Aspect aspect_from_pass_and_target_speed(Speed pass_max_speed, target_max_speed):
+    return if pass_max_speed = 0:
+        RED
+    else
+        if target_max_speed <= 4: YELLOW
+            else GREEN
+        end
+    end;
+end
+
+group def AutomaticSignal(Block b; alg BlockSide side; alg Speed entrance_into_next_max_speed):
+
+    // The maximum speed that the block may be entered / the signal may be passed with (equivalent notions in our case).
+    alg Speed pass_max_speed =
+        if b.locked_direction in {DIR_NONE, dir_from_block_side(side)} and b.Free: b.internal_max_speed else 0 end;
+
+    // Does _not_ correspond to what the signal at the start of the block shows!
+    alg Speed target_max_speed =
+        min(b.internal_max_speed, target_speed_from_next_max(entrance_into_next_max_speed));
+
+    alg Aspect aspect = aspect_from_pass_and_target_speed(pass_max_speed, target_max_speed);
+
+end
+
+plant def DepartureSignal(Block b; SectionalDirectionLocking s; alg BlockSide side; alg Speed entrance_into_next_max_speed):
+
+    controllable c_lock, c_reset;
+
+    // The maximum speed that the block may be entered / the signal may be passed with (equivalent notions in our case).
+    alg Speed pass_max_speed =
+        if Locked and b.Free: b.internal_max_speed else 0 end;
+
+    // Does _not_ correspond to what the signal at the start of the block shows!
+    alg Speed target_max_speed =
+        min(b.internal_max_speed, target_speed_from_next_max(entrance_into_next_max_speed));
+
+    alg Aspect aspect = aspect_from_pass_and_target_speed(pass_max_speed, target_max_speed);
+
+    location Reset:
+        initial;
+        marked;
+        edge s.c_lock_direction_up, s.c_lock_direction_down goto Lockable;
+
+    location Lockable:
+        edge s.c_release_direction goto Reset;
+        edge c_lock when b.locked_direction = dir_from_block_side(side) goto Locked;
+
+    location Locked:
+        edge c_reset goto Lockable;
+
+end
+
+plant def FinalSignal(Block b):
+
+    controllable c_lock, c_reset;
+
+    // The maximum speed that the block may be entered / the signal may be passed with (equivalent notions in our case).
+    alg Speed pass_max_speed = if Locked: b.internal_max_speed else 0 end;
+
+    // Does _not_ correspond to what the signal at the start of the block shows!
+    alg Speed target_max_speed = b.internal_max_speed;
+
+    alg Aspect aspect =
+        switch self:
+            case Reset: RED
+            case Locked: YELLOW
+        end;
+
+    location Reset:
+        initial;
+        marked;
+        edge c_lock when not b.Occupied goto Locked;
+        edge b.u_train_entered; // TODO: necessary?
+
+    location Locked:
+        edge c_reset goto Reset;
+        edge b.u_train_entered goto Reset;
+
+    requirement invariant b.internal_max_speed = 4;
+    requirement invariant Locked => b.Free;
+
+end
+
+group line:
+
+    sdl_final_down: SectionalDirectionLocking();
+    sdl_open_line: SectionalDirectionLocking();
+    sdl_final_up: SectionalDirectionLocking();
+
+    b1: Block(4,  sdl_final_down);
+    b2: Block(14, sdl_open_line);
+    b3: Block(14, sdl_open_line);
+    b4: Block(14, sdl_open_line);
+    b5: Block(14, sdl_open_line);
+    b6: Block(4,  sdl_final_up);
+
+    s11: DepartureSignal(b2, sdl_open_line, BS_DOWN, s12.pass_max_speed);
+    s12: AutomaticSignal(b3, BS_DOWN, s13.pass_max_speed);
+    s13: AutomaticSignal(b4, BS_DOWN, s14.pass_max_speed);
+    s14: AutomaticSignal(b5, BS_DOWN, s15.pass_max_speed);
+    s15: FinalSignal(b6);
+
+    s21: FinalSignal(b1);
+    s22: AutomaticSignal(b2, BS_UP, s21.pass_max_speed);
+    s23: AutomaticSignal(b3, BS_UP, s22.pass_max_speed);
+    s24: AutomaticSignal(b4, BS_UP, s23.pass_max_speed);
+    s25: DepartureSignal(b5, sdl_open_line, BS_UP, s24.pass_max_speed);
+
+end
+
+// plant def PowerStation():
+//
+// end
+
+// plant def OverheadWire():
+//
+// end
