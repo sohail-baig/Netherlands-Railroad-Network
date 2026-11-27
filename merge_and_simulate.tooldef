@@ -1,0 +1,22 @@
+from "lib:cif" import *;
+
+// We have no explicit requirements, since all requirements should already hold in the plant.
+
+// Forward reachability takes too long.
+cifdatasynth(
+    "plant.cif",
+    "--output=controlled_system.cif",
+);
+
+cifmerge(
+    "simulation.cif",
+    "hybrid.cif",
+    "--output=simulation_merged.cif",
+);
+
+cifsim(
+    "simulation_merged.cif",
+    "--input-mode=svg",
+    "--stateviz=yes",
+    "--frame-rate=30",
+);

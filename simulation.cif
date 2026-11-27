@@ -1,0 +1,118 @@
+svgfile "block.svg";
+
+enum DirectionOfTravel = DIR_NONE, DIR_UP, DIR_DOWN;
+enum Aspect = GREEN, YELLOW, RED;
+
+func string aspect_svg_color(Aspect a):
+    return switch a:
+        case GREEN: "lime"
+        case YELLOW: "yellow"
+        case RED: "red"
+    end;
+end
+
+func string occupied_svg_color(bool occupied):
+    return if occupied: "yellow" else "lightgray" end;
+end
+
+func string button_bg_from_enabled(bool enabled):
+    return if enabled: "yellow" else "lightgray" end;
+end
+
+func string dir_to_string(DirectionOfTravel dir):
+    return switch dir:
+        case DIR_NONE: "none"
+        case DIR_UP:   "up"
+        case DIR_DOWN: "down"
+    end;
+end
+
+group def SectionalDirectionLocking():
+
+    // Change the permitted direction of travel. Only permitted on blocks where there is no train.
+    // Not performed directly on a single block however, but instead on a whole section.
+    controllable c_lock_direction_up, c_lock_direction_down, c_release_direction; // should these events actually be controllable?
+
+    input DirectionOfTravel locked_direction;
+
+end
+
+group def Block():
+    input bool is_occupied;
+end
+
+group def AutomaticSignal():
+    input Aspect aspect;
+end
+
+group def LockableSignal():
+    controllable c_lock, c_reset;
+
+    input Aspect aspect;
+    input bool is_lockable;
+end
+
+group line:
+
+    sdl_open_line: SectionalDirectionLocking();
+
+    b1: Block();
+    b2: Block();
+    b3: Block();
+    b4: Block();
+    b5: Block();
+    b6: Block();
+
+    s11: LockableSignal();
+    s12: AutomaticSignal();
+    s13: AutomaticSignal();
+    s14: AutomaticSignal();
+    s15: LockableSignal();
+
+    s21: LockableSignal();
+    s22: AutomaticSignal();
+    s23: AutomaticSignal();
+    s24: AutomaticSignal();
+    s25: LockableSignal();
+
+    svgout id "b1-occupied" attr "fill" value occupied_svg_color(b1.is_occupied);
+    svgout id "b2-occupied" attr "fill" value occupied_svg_color(b2.is_occupied);
+    svgout id "b3-occupied" attr "fill" value occupied_svg_color(b3.is_occupied);
+    svgout id "b4-occupied" attr "fill" value occupied_svg_color(b4.is_occupied);
+    svgout id "b5-occupied" attr "fill" value occupied_svg_color(b5.is_occupied);
+    svgout id "b6-occupied" attr "fill" value occupied_svg_color(b6.is_occupied);
+
+    svgout id "s11-aspect" attr "fill" value aspect_svg_color(s11.aspect);
+    svgout id "s12-aspect" attr "fill" value aspect_svg_color(s12.aspect);
+    svgout id "s13-aspect" attr "fill" value aspect_svg_color(s13.aspect);
+    svgout id "s14-aspect" attr "fill" value aspect_svg_color(s14.aspect);
+    svgout id "s15-aspect" attr "fill" value aspect_svg_color(s15.aspect);
+
+    svgout id "s21-aspect" attr "fill" value aspect_svg_color(s21.aspect);
+    svgout id "s22-aspect" attr "fill" value aspect_svg_color(s22.aspect);
+    svgout id "s23-aspect" attr "fill" value aspect_svg_color(s23.aspect);
+    svgout id "s24-aspect" attr "fill" value aspect_svg_color(s24.aspect);
+    svgout id "s25-aspect" attr "fill" value aspect_svg_color(s25.aspect);
+
+    svgout id "locked-dir-txt" text value "Locked direction: " + dir_to_string(sdl_open_line.locked_direction);
+
+//     svgin id "b1-occupied" event if b1.is_occupied: b1.u_train_left else b1.u_train_entered end;
+//     svgin id "b2-occupied" event if b2.is_occupied: b2.u_train_left else b2.u_train_entered end;
+//     svgin id "b3-occupied" event if b3.is_occupied: b3.u_train_left else b3.u_train_entered end;
+//     svgin id "b4-occupied" event if b4.is_occupied: b4.u_train_left else b4.u_train_entered end;
+//     svgin id "b5-occupied" event if b5.is_occupied: b5.u_train_left else b5.u_train_entered end;
+//     svgin id "b6-occupied" event if b6.is_occupied: b6.u_train_left else b6.u_train_entered end;
+
+    svgin id "s11-aspect" event if s11.is_lockable: s11.c_lock else s11.c_reset end;
+    svgin id "s15-aspect" event if s15.is_lockable: s15.c_lock else s15.c_reset end;
+    svgin id "s21-aspect" event if s21.is_lockable: s21.c_lock else s21.c_reset end;
+    svgin id "s25-aspect" event if s25.is_lockable: s25.c_lock else s25.c_reset end;
+
+    svgin id "dir-release-btn"   event sdl_open_line.c_release_direction;
+    svgin id "dir-lock-down-btn" event sdl_open_line.c_lock_direction_down;
+    svgin id "dir-lock-up-btn"   event sdl_open_line.c_lock_direction_up;
+
+    // Is there any way in CIF to be able to get a boolean value telling you if a certain event could be triggered?
+    //   svgout id "dir-release-btn-bg" attr "fill" value ...
+
+end
