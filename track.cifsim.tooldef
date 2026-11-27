@@ -4,5 +4,5 @@ cifsim(
     "track.cif",
     "--input-mode=svg",
     "--stateviz=yes",
-//     "--speed=1.0",
+    "--frame-rate=30",
 );

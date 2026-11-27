@@ -262,12 +262,12 @@ group line:
 
     svgout id "locked-dir-txt" text value "Locked direction: " + dir_to_string(sdl_open_line.locked_direction);
 
-    svgin id "b1-occupied" event if b1.Occupied: b1.u_train_left else b1.u_train_entered end;
-    svgin id "b2-occupied" event if b2.Occupied: b2.u_train_left else b2.u_train_entered end;
-    svgin id "b3-occupied" event if b3.Occupied: b3.u_train_left else b3.u_train_entered end;
-    svgin id "b4-occupied" event if b4.Occupied: b4.u_train_left else b4.u_train_entered end;
-    svgin id "b5-occupied" event if b5.Occupied: b5.u_train_left else b5.u_train_entered end;
-    svgin id "b6-occupied" event if b6.Occupied: b6.u_train_left else b6.u_train_entered end;
+//     svgin id "b1-occupied" event if b1.Occupied: b1.u_train_left else b1.u_train_entered end;
+//     svgin id "b2-occupied" event if b2.Occupied: b2.u_train_left else b2.u_train_entered end;
+//     svgin id "b3-occupied" event if b3.Occupied: b3.u_train_left else b3.u_train_entered end;
+//     svgin id "b4-occupied" event if b4.Occupied: b4.u_train_left else b4.u_train_entered end;
+//     svgin id "b5-occupied" event if b5.Occupied: b5.u_train_left else b5.u_train_entered end;
+//     svgin id "b6-occupied" event if b6.Occupied: b6.u_train_left else b6.u_train_entered end;
 
     svgin id "s11-aspect" event if s11.Lockable: s11.c_lock else s11.c_reset end;
     svgin id "s15-aspect" event if s15.Locked: s15.c_reset else s15.c_lock end;
@@ -292,39 +292,64 @@ plant train:
     disc int[1..6] current_block = 1;
     marked current_block = 1;
 
+    disc bool moving = true;
+    cont trans_time der if moving: 1.0 else 0.0 end;
+
     location Unspawned:
         initial;
         edge line.b1.u_train_entered goto WithinSingleBlock;
 
     location WithinSingleBlock:
         marked;
-        edge line.b2.u_train_entered when direction = DIR_UP and current_block = 1 and line.s11.aspect != RED goto MovingBetweenBlocks;
-        edge line.b3.u_train_entered when direction = DIR_UP and current_block = 2 and line.s12.aspect != RED goto MovingBetweenBlocks;
-        edge line.b4.u_train_entered when direction = DIR_UP and current_block = 3 and line.s13.aspect != RED goto MovingBetweenBlocks;
-        edge line.b5.u_train_entered when direction = DIR_UP and current_block = 4 and line.s14.aspect != RED goto MovingBetweenBlocks;
-        edge line.b6.u_train_entered when direction = DIR_UP and current_block = 5 and line.s15.aspect != RED goto MovingBetweenBlocks;
 
-        edge line.b5.u_train_entered when direction = DIR_DOWN and current_block = 6 and line.s25.aspect != RED goto MovingBetweenBlocks;
-        edge line.b4.u_train_entered when direction = DIR_DOWN and current_block = 5 and line.s24.aspect != RED goto MovingBetweenBlocks;
-        edge line.b3.u_train_entered when direction = DIR_DOWN and current_block = 4 and line.s23.aspect != RED goto MovingBetweenBlocks;
-        edge line.b2.u_train_entered when direction = DIR_DOWN and current_block = 3 and line.s22.aspect != RED goto MovingBetweenBlocks;
-        edge line.b1.u_train_entered when direction = DIR_DOWN and current_block = 2 and line.s21.aspect != RED goto MovingBetweenBlocks;
+        edge when direction = DIR_UP and current_block = 1 and line.s11.aspect != RED and not moving do moving := true, trans_time := 0;
+        edge when direction = DIR_UP and current_block = 2 and line.s12.aspect != RED and not moving do moving := true, trans_time := 0;
+        edge when direction = DIR_UP and current_block = 3 and line.s13.aspect != RED and not moving do moving := true, trans_time := 0;
+        edge when direction = DIR_UP and current_block = 4 and line.s14.aspect != RED and not moving do moving := true, trans_time := 0;
+        edge when direction = DIR_UP and current_block = 5 and line.s15.aspect != RED and not moving do moving := true, trans_time := 0;
+        edge when direction = DIR_UP and current_block = 1 and line.s11.aspect = RED and moving do moving := false, trans_time := 0;
+        edge when direction = DIR_UP and current_block = 2 and line.s12.aspect = RED and moving do moving := false, trans_time := 0;
+        edge when direction = DIR_UP and current_block = 3 and line.s13.aspect = RED and moving do moving := false, trans_time := 0;
+        edge when direction = DIR_UP and current_block = 4 and line.s14.aspect = RED and moving do moving := false, trans_time := 0;
+        edge when direction = DIR_UP and current_block = 5 and line.s15.aspect = RED and moving do moving := false, trans_time := 0;
+        edge when direction = DIR_DOWN and current_block = 6 and line.s25.aspect != RED and not moving do moving := true, trans_time := 0;
+        edge when direction = DIR_DOWN and current_block = 5 and line.s24.aspect != RED and not moving do moving := true, trans_time := 0;
+        edge when direction = DIR_DOWN and current_block = 4 and line.s23.aspect != RED and not moving do moving := true, trans_time := 0;
+        edge when direction = DIR_DOWN and current_block = 3 and line.s22.aspect != RED and not moving do moving := true, trans_time := 0;
+        edge when direction = DIR_DOWN and current_block = 2 and line.s21.aspect != RED and not moving do moving := true, trans_time := 0;
+        edge when direction = DIR_DOWN and current_block = 6 and line.s25.aspect = RED and moving do moving := false, trans_time := 0;
+        edge when direction = DIR_DOWN and current_block = 5 and line.s24.aspect = RED and moving do moving := false, trans_time := 0;
+        edge when direction = DIR_DOWN and current_block = 4 and line.s23.aspect = RED and moving do moving := false, trans_time := 0;
+        edge when direction = DIR_DOWN and current_block = 3 and line.s22.aspect = RED and moving do moving := false, trans_time := 0;
+        edge when direction = DIR_DOWN and current_block = 2 and line.s21.aspect = RED and moving do moving := false, trans_time := 0;
 
-        edge c_train_go_up   when current_block = 1 do direction := DIR_UP;
-        edge c_train_go_down when current_block = 6 do direction := DIR_DOWN;
+        edge line.b2.u_train_entered when direction = DIR_UP and current_block = 1 and line.s11.aspect != RED and trans_time > 1 do trans_time := 0 goto MovingBetweenBlocks;
+        edge line.b3.u_train_entered when direction = DIR_UP and current_block = 2 and line.s12.aspect != RED and trans_time > 1 do trans_time := 0 goto MovingBetweenBlocks;
+        edge line.b4.u_train_entered when direction = DIR_UP and current_block = 3 and line.s13.aspect != RED and trans_time > 1 do trans_time := 0 goto MovingBetweenBlocks;
+        edge line.b5.u_train_entered when direction = DIR_UP and current_block = 4 and line.s14.aspect != RED and trans_time > 1 do trans_time := 0 goto MovingBetweenBlocks;
+        edge line.b6.u_train_entered when direction = DIR_UP and current_block = 5 and line.s15.aspect != RED and trans_time > 1 do trans_time := 0 goto MovingBetweenBlocks;
+
+        edge line.b5.u_train_entered when direction = DIR_DOWN and current_block = 6 and line.s25.aspect != RED and trans_time > 1 do trans_time := 0 goto MovingBetweenBlocks;
+        edge line.b4.u_train_entered when direction = DIR_DOWN and current_block = 5 and line.s24.aspect != RED and trans_time > 1 do trans_time := 0 goto MovingBetweenBlocks;
+        edge line.b3.u_train_entered when direction = DIR_DOWN and current_block = 4 and line.s23.aspect != RED and trans_time > 1 do trans_time := 0 goto MovingBetweenBlocks;
+        edge line.b2.u_train_entered when direction = DIR_DOWN and current_block = 3 and line.s22.aspect != RED and trans_time > 1 do trans_time := 0 goto MovingBetweenBlocks;
+        edge line.b1.u_train_entered when direction = DIR_DOWN and current_block = 2 and line.s21.aspect != RED and trans_time > 1 do trans_time := 0 goto MovingBetweenBlocks;
+
+        edge c_train_go_up   when direction != DIR_UP   and current_block = 1 do direction := DIR_UP;
+        edge c_train_go_down when direction != DIR_DOWN and current_block = 6 do direction := DIR_DOWN;
 
     location MovingBetweenBlocks:
-        edge line.b1.u_train_left when direction = DIR_UP and current_block = 1 do current_block := 2 goto WithinSingleBlock;
-        edge line.b2.u_train_left when direction = DIR_UP and current_block = 2 do current_block := 3 goto WithinSingleBlock;
-        edge line.b3.u_train_left when direction = DIR_UP and current_block = 3 do current_block := 4 goto WithinSingleBlock;
-        edge line.b4.u_train_left when direction = DIR_UP and current_block = 4 do current_block := 5 goto WithinSingleBlock;
-        edge line.b5.u_train_left when direction = DIR_UP and current_block = 5 do current_block := 6 goto WithinSingleBlock;
+        edge line.b1.u_train_left when trans_time > 1 and direction = DIR_UP and current_block = 1 do current_block := 2, trans_time := 0 goto WithinSingleBlock;
+        edge line.b2.u_train_left when trans_time > 1 and direction = DIR_UP and current_block = 2 do current_block := 3, trans_time := 0 goto WithinSingleBlock;
+        edge line.b3.u_train_left when trans_time > 1 and direction = DIR_UP and current_block = 3 do current_block := 4, trans_time := 0 goto WithinSingleBlock;
+        edge line.b4.u_train_left when trans_time > 1 and direction = DIR_UP and current_block = 4 do current_block := 5, trans_time := 0 goto WithinSingleBlock;
+        edge line.b5.u_train_left when trans_time > 1 and direction = DIR_UP and current_block = 5 do current_block := 6, trans_time := 0 goto WithinSingleBlock;
 
-        edge line.b6.u_train_left when direction = DIR_DOWN and current_block = 6 do current_block := 5 goto WithinSingleBlock;
-        edge line.b5.u_train_left when direction = DIR_DOWN and current_block = 5 do current_block := 4 goto WithinSingleBlock;
-        edge line.b4.u_train_left when direction = DIR_DOWN and current_block = 4 do current_block := 3 goto WithinSingleBlock;
-        edge line.b3.u_train_left when direction = DIR_DOWN and current_block = 3 do current_block := 2 goto WithinSingleBlock;
-        edge line.b2.u_train_left when direction = DIR_DOWN and current_block = 2 do current_block := 1 goto WithinSingleBlock;
+        edge line.b6.u_train_left when trans_time > 1 and direction = DIR_DOWN and current_block = 6 do current_block := 5, trans_time := 0 goto WithinSingleBlock;
+        edge line.b5.u_train_left when trans_time > 1 and direction = DIR_DOWN and current_block = 5 do current_block := 4, trans_time := 0 goto WithinSingleBlock;
+        edge line.b4.u_train_left when trans_time > 1 and direction = DIR_DOWN and current_block = 4 do current_block := 3, trans_time := 0 goto WithinSingleBlock;
+        edge line.b3.u_train_left when trans_time > 1 and direction = DIR_DOWN and current_block = 3 do current_block := 2, trans_time := 0 goto WithinSingleBlock;
+        edge line.b2.u_train_left when trans_time > 1 and direction = DIR_DOWN and current_block = 2 do current_block := 1, trans_time := 0 goto WithinSingleBlock;
 
 end
 
