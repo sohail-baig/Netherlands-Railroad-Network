@@ -31,7 +31,7 @@
      inkscape:window-x="0"
      inkscape:window-y="0"
      inkscape:window-maximized="0"
-     inkscape:current-layer="g2-1" />
+     inkscape:current-layer="layer1" />
   <defs
      id="defs1" />
   <g
@@ -716,11 +716,11 @@
            y="243.17279">&gt; up &gt;</tspan></text>
     </g>
     <g
-       id="unlock-btn"
+       id="dir-release-btn"
        transform="translate(0,-41.19699)">
       <rect
          style="fill:#ffe500;fill-opacity:1;stroke:none;stroke-width:1.87636;stroke-dasharray:none"
-         id="unlock-btn-bg"
+         id="dir-release-btn-bg"
          width="128.69344"
          height="33.941128"
          x="469.49136"
@@ -734,7 +734,7 @@
            sodipodi:role="line"
            id="tspan4-0-2"
            x="532.16101"
-           y="243.17279">unlock</tspan></text>
+           y="243.17279">release</tspan></text>
     </g>
   </g>
 </svg>

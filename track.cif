@@ -57,22 +57,22 @@ plant def SectionalDirectionLocking():
 
     alg DirectionOfTravel locked_direction =
         switch self:
-            case Unlocked: DIR_NONE
+            case Released: DIR_NONE
             case LockedUp: DIR_UP
             case LockedDown: DIR_DOWN
         end;
 
-    location Unlocked:
+    location Released:
         initial;
         marked;
         edge c_lock_direction_up goto LockedUp;
         edge c_lock_direction_down goto LockedDown;
 
     location LockedUp:
-        edge c_release_direction goto Unlocked;
+        edge c_release_direction goto Released;
 
     location LockedDown:
-        edge c_release_direction goto Unlocked;
+        edge c_release_direction goto Released;
 
 end
 
@@ -176,7 +176,7 @@ plant def DepartureSignal(Block b; SectionalDirectionLocking s; alg BlockSide si
 
     location Locked:
         edge c_reset goto Lockable;
-        edge b.u_train_entered goto Lockable; // go to unlocked state after the train has departed
+        edge b.u_train_entered goto Lockable; // go to released state after the train has departed
 
 end
 
@@ -217,6 +217,11 @@ group line:
     sdl_open_line: SectionalDirectionLocking();
     sdl_final_up: SectionalDirectionLocking();
 
+    // Both SDLs for the final sections (i.e. consisting of those blocks that are not part of the open line) are unused.
+    // We want to make sure that the simulation does not keep frantically locking their directions.
+    requirement invariant sdl_final_down.Released;
+    requirement invariant sdl_final_up.Released;
+
     b1: Block(4,  sdl_final_down);
     b2: Block(14, sdl_open_line);
     b3: Block(14, sdl_open_line);
@@ -256,6 +261,25 @@ group line:
     svgout id "s25-aspect" attr "fill" value aspect_svg_color(s25.aspect);
 
     svgout id "locked-dir-txt" text value "Locked direction: " + dir_to_string(sdl_open_line.locked_direction);
+
+    svgin id "b1-occupied" event if b1.Occupied: b1.u_train_left else b1.u_train_entered end;
+    svgin id "b2-occupied" event if b2.Occupied: b2.u_train_left else b2.u_train_entered end;
+    svgin id "b3-occupied" event if b3.Occupied: b3.u_train_left else b3.u_train_entered end;
+    svgin id "b4-occupied" event if b4.Occupied: b4.u_train_left else b4.u_train_entered end;
+    svgin id "b5-occupied" event if b5.Occupied: b5.u_train_left else b5.u_train_entered end;
+    svgin id "b6-occupied" event if b6.Occupied: b6.u_train_left else b6.u_train_entered end;
+
+    svgin id "s11-aspect" event if s11.Lockable: s11.c_lock else s11.c_reset end;
+    svgin id "s15-aspect" event if s15.Locked: s15.c_reset else s15.c_lock end;
+    svgin id "s21-aspect" event if s21.Locked: s21.c_reset else s21.c_lock end;
+    svgin id "s25-aspect" event if s25.Lockable: s25.c_lock else s25.c_reset end;
+
+    svgin id "dir-release-btn"   event sdl_open_line.c_release_direction;
+    svgin id "dir-lock-down-btn" event sdl_open_line.c_lock_direction_down;
+    svgin id "dir-lock-up-btn"   event sdl_open_line.c_lock_direction_up;
+
+    // Is there any way in CIF to be able to get a boolean value telling you if a certain event could be triggered?
+    //   svgout id "dir-release-btn-bg" attr "fill" value ...
 
 end
 

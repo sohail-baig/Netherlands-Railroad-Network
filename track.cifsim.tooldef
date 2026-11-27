@@ -2,5 +2,7 @@ from "lib:cif" import cifsim;
 
 cifsim(
     "track.cif",
+    "--input-mode=svg",
     "--stateviz=yes",
+    "--speed=1.0",
 );
