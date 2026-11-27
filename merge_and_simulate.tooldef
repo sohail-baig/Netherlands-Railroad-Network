@@ -1,10 +1,8 @@
 from "lib:cif" import *;
 
-// We have no explicit requirements, since all requirements should already hold in the plant.
-
-// Forward reachability takes too long.
 cifdatasynth(
     "plant.cif",
+    "--forward-reach=yes",
     "--output=controlled_system.cif",
 );
 
