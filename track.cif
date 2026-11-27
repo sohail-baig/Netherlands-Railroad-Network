@@ -283,6 +283,51 @@ group line:
 
 end
 
+plant train:
+
+    controllable c_train_go_up, c_train_go_down;
+
+    disc DirectionOfTravel direction = DIR_UP;
+
+    disc int[1..6] current_block = 1;
+    marked current_block = 1;
+
+    location Unspawned:
+        initial;
+        edge line.b1.u_train_entered goto WithinSingleBlock;
+
+    location WithinSingleBlock:
+        marked;
+        edge line.b2.u_train_entered when direction = DIR_UP and current_block = 1 and line.s11.aspect != RED goto MovingBetweenBlocks;
+        edge line.b3.u_train_entered when direction = DIR_UP and current_block = 2 and line.s12.aspect != RED goto MovingBetweenBlocks;
+        edge line.b4.u_train_entered when direction = DIR_UP and current_block = 3 and line.s13.aspect != RED goto MovingBetweenBlocks;
+        edge line.b5.u_train_entered when direction = DIR_UP and current_block = 4 and line.s14.aspect != RED goto MovingBetweenBlocks;
+        edge line.b6.u_train_entered when direction = DIR_UP and current_block = 5 and line.s15.aspect != RED goto MovingBetweenBlocks;
+
+        edge line.b5.u_train_entered when direction = DIR_DOWN and current_block = 6 and line.s25.aspect != RED goto MovingBetweenBlocks;
+        edge line.b4.u_train_entered when direction = DIR_DOWN and current_block = 5 and line.s24.aspect != RED goto MovingBetweenBlocks;
+        edge line.b3.u_train_entered when direction = DIR_DOWN and current_block = 4 and line.s23.aspect != RED goto MovingBetweenBlocks;
+        edge line.b2.u_train_entered when direction = DIR_DOWN and current_block = 3 and line.s22.aspect != RED goto MovingBetweenBlocks;
+        edge line.b1.u_train_entered when direction = DIR_DOWN and current_block = 2 and line.s21.aspect != RED goto MovingBetweenBlocks;
+
+        edge c_train_go_up   when current_block = 1 do direction := DIR_UP;
+        edge c_train_go_down when current_block = 6 do direction := DIR_DOWN;
+
+    location MovingBetweenBlocks:
+        edge line.b1.u_train_left when direction = DIR_UP and current_block = 1 do current_block := 2 goto WithinSingleBlock;
+        edge line.b2.u_train_left when direction = DIR_UP and current_block = 2 do current_block := 3 goto WithinSingleBlock;
+        edge line.b3.u_train_left when direction = DIR_UP and current_block = 3 do current_block := 4 goto WithinSingleBlock;
+        edge line.b4.u_train_left when direction = DIR_UP and current_block = 4 do current_block := 5 goto WithinSingleBlock;
+        edge line.b5.u_train_left when direction = DIR_UP and current_block = 5 do current_block := 6 goto WithinSingleBlock;
+
+        edge line.b6.u_train_left when direction = DIR_DOWN and current_block = 6 do current_block := 5 goto WithinSingleBlock;
+        edge line.b5.u_train_left when direction = DIR_DOWN and current_block = 5 do current_block := 4 goto WithinSingleBlock;
+        edge line.b4.u_train_left when direction = DIR_DOWN and current_block = 4 do current_block := 3 goto WithinSingleBlock;
+        edge line.b3.u_train_left when direction = DIR_DOWN and current_block = 3 do current_block := 2 goto WithinSingleBlock;
+        edge line.b2.u_train_left when direction = DIR_DOWN and current_block = 2 do current_block := 1 goto WithinSingleBlock;
+
+end
+
 // plant def PowerStation():
 //
 // end
