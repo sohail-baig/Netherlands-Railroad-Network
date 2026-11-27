@@ -139,7 +139,7 @@ plant def DepartureSignal(Block b; SectionalDirectionLocking s; alg BlockSide si
 
     alg Aspect aspect = aspect_from_pass_and_target_speed(pass_max_speed, target_max_speed);
 
-    alg bool is_lockable = Lockable;
+    alg bool is_locked = Locked;
 
     location Reset:
         initial;
@@ -168,7 +168,7 @@ plant def FinalSignal(Block b):
     // Does _not_ correspond to what the signal at the start of the block shows!
     alg Speed target_max_speed = b.internal_max_speed;
 
-    alg bool is_lockable = Reset and not b.Occupied;
+    alg bool is_locked = Locked;
 
     alg Aspect aspect =
         switch self:

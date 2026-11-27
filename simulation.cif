@@ -1,4 +1,4 @@
-svgfile "block.svg";
+svgfile "line.svg";
 
 enum DirectionOfTravel = DIR_NONE, DIR_UP, DIR_DOWN;
 enum Aspect = GREEN, YELLOW, RED;
@@ -49,7 +49,7 @@ group def LockableSignal():
     controllable c_lock, c_reset;
 
     input Aspect aspect;
-    input bool is_lockable;
+    input bool is_locked;
 end
 
 group line:
@@ -103,14 +103,28 @@ group line:
 //     svgin id "b5-occupied" event if b5.is_occupied: b5.u_train_left else b5.u_train_entered end;
 //     svgin id "b6-occupied" event if b6.is_occupied: b6.u_train_left else b6.u_train_entered end;
 
-    svgin id "s11-aspect" event if s11.is_lockable: s11.c_lock else s11.c_reset end;
-    svgin id "s15-aspect" event if s15.is_lockable: s15.c_lock else s15.c_reset end;
-    svgin id "s21-aspect" event if s21.is_lockable: s21.c_lock else s21.c_reset end;
-    svgin id "s25-aspect" event if s25.is_lockable: s25.c_lock else s25.c_reset end;
+    svgin id "s11-aspect" event if s11.is_locked: s11.c_reset else s11.c_lock end;
+    svgin id "s15-aspect" event if s15.is_locked: s15.c_reset else s15.c_lock end;
+    svgin id "s21-aspect" event if s21.is_locked: s21.c_reset else s21.c_lock end;
+    svgin id "s25-aspect" event if s25.is_locked: s25.c_reset else s25.c_lock end;
 
     svgin id "dir-release-btn"   event sdl_open_line.c_release_direction;
     svgin id "dir-lock-down-btn" event sdl_open_line.c_lock_direction_down;
     svgin id "dir-lock-up-btn"   event sdl_open_line.c_lock_direction_up;
+
+    alg bool dir_lock_changeable =
+        // All blocks in the section must be free
+        not b2.is_occupied and
+        not b3.is_occupied and
+        not b4.is_occupied and
+        not b5.is_occupied and
+        // The departure signals must not be locked to the direction-locked open line
+        not s11.is_locked and
+        not s25.is_locked;
+
+    svgout id "dir-release-btn-bg"   attr "fill" value button_bg_from_enabled(dir_lock_changeable and sdl_open_line.locked_direction != DIR_NONE);
+    svgout id "dir-lock-down-btn-bg" attr "fill" value button_bg_from_enabled(dir_lock_changeable and sdl_open_line.locked_direction = DIR_NONE);
+    svgout id "dir-lock-up-btn-bg"   attr "fill" value button_bg_from_enabled(dir_lock_changeable and sdl_open_line.locked_direction = DIR_NONE);
 
     // Is there any way in CIF to be able to get a boolean value telling you if a certain event could be triggered?
     //   svgout id "dir-release-btn-bg" attr "fill" value ...
