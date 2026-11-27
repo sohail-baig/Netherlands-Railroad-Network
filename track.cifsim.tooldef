@@ -1,8 +1,0 @@
-from "lib:cif" import cifsim;
-
-cifsim(
-    "track.cif",
-    "--input-mode=svg",
-    "--stateviz=yes",
-    "--frame-rate=30",
-);
