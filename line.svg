@@ -736,5 +736,23 @@
            x="532.16101"
            y="243.17279">release</tspan></text>
     </g>
+    <text xml:space="preserve" style="font-style:italic;font-size:21.3334px;line-height:1.25;font-family:Arial;text-anchor:start" x="330.2533" y="320">Train t1</text>
+    <g id="t1-traction-btn">
+      <rect style="fill:#00ff00;stroke:none" id="t1-traction-btn-bg" width="128.69344" height="33.941128" x="331.8158" y="330" />
+      <text xml:space="preserve" style="font-size:16px;line-height:1.25;font-family:Arial;text-anchor:middle" x="396.17" y="352.5" id="t1-traction-txt">traction ok</text>
+    </g>
+    <g id="t1-brakes-btn">
+      <rect style="fill:#00ff00;stroke:none" id="t1-brakes-btn-bg" width="128.69344" height="33.941128" x="469.49136" y="330" />
+      <text xml:space="preserve" style="font-size:16px;line-height:1.25;font-family:Arial;text-anchor:middle" x="533.84" y="352.5" id="t1-brakes-txt">brakes ok</text>
+    </g>
+    <text xml:space="preserve" style="font-style:italic;font-size:21.3334px;line-height:1.25;font-family:Arial;text-anchor:start" x="330.2533" y="400">Overhead line</text>
+    <g id="cat-a-btn">
+      <rect style="fill:#00ff00;stroke:none" id="cat-a-btn-bg" width="128.69344" height="33.941128" x="331.8158" y="410" />
+      <text xml:space="preserve" style="font-size:16px;line-height:1.25;font-family:Arial;text-anchor:middle" x="396.17" y="432.5" id="cat-a-txt">b1-b3: on</text>
+    </g>
+    <g id="cat-b-btn">
+      <rect style="fill:#00ff00;stroke:none" id="cat-b-btn-bg" width="128.69344" height="33.941128" x="469.49136" y="410" />
+      <text xml:space="preserve" style="font-size:16px;line-height:1.25;font-family:Arial;text-anchor:middle" x="533.84" y="432.5" id="cat-b-txt">b4-b6: on</text>
+    </g>
   </g>
 </svg>

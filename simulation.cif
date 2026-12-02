@@ -52,9 +52,51 @@ group def LockableSignal():
     input bool is_locked;
 end
 
+func string ok_svg_color(bool ok):
+    return if ok: "lime" else "red" end;
+end
+
+group def Train():
+    group traction:
+        uncontrollable u_fault, u_repaired;
+    end
+    group brakes:
+        uncontrollable u_fault, u_repaired;
+    end
+
+    input bool traction_ok, brakes_ok;
+end
+
+group def CatenarySection():
+    uncontrollable u_trip;
+    controllable c_reclose;
+
+    input bool energized;
+end
+
 group line:
 
     sdl_open_line: SectionalDirectionLocking();
+
+    t1: Train();
+    cat_a: CatenarySection();
+    cat_b: CatenarySection();
+
+    // Faults only happen when clicked: in SVG input mode, events without a button would fire on their own.
+    svgin id "t1-traction-btn" event if t1.traction_ok: t1.traction.u_fault else t1.traction.u_repaired end;
+    svgin id "t1-brakes-btn"   event if t1.brakes_ok:   t1.brakes.u_fault   else t1.brakes.u_repaired   end;
+    svgin id "cat-a-btn"       event if cat_a.energized: cat_a.u_trip else cat_a.c_reclose end;
+    svgin id "cat-b-btn"       event if cat_b.energized: cat_b.u_trip else cat_b.c_reclose end;
+
+    svgout id "t1-traction-btn-bg" attr "fill" value ok_svg_color(t1.traction_ok);
+    svgout id "t1-brakes-btn-bg"   attr "fill" value ok_svg_color(t1.brakes_ok);
+    svgout id "cat-a-btn-bg"       attr "fill" value ok_svg_color(cat_a.energized);
+    svgout id "cat-b-btn-bg"       attr "fill" value ok_svg_color(cat_b.energized);
+
+    svgout id "t1-traction-txt" text value if t1.traction_ok: "traction ok" else "traction fault" end;
+    svgout id "t1-brakes-txt"   text value if t1.brakes_ok:   "brakes ok"   else "brakes applied" end;
+    svgout id "cat-a-txt"       text value if cat_a.energized: "b1-b3: on" else "b1-b3: off" end;
+    svgout id "cat-b-txt"       text value if cat_b.energized: "b4-b6: on" else "b4-b6: off" end;
 
     b1: Block();
     b2: Block();
