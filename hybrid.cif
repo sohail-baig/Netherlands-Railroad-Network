@@ -19,6 +19,24 @@ automaton def BlockTimer(uncontrollable entered, left; alg bool occupied, down_s
         edge left when down_settled or up_settled;
 end
 
+// Level crossing timing: lights flash for PRESIGNAL_TIME before the barriers start moving, and the barriers take
+// BARRIER_TIME to come down or go up. Together they stay below STEP_TIME, so a healthy crossing is closed before the
+// train may enter b4 and the train does not have to stop.
+const real PRESIGNAL_TIME = 0.3;
+const real BARRIER_TIME = 0.5;
+
+automaton crossing_timer:
+    cont since der 1.0;
+
+    location:
+        initial;
+        marked;
+        edge line.lc.lights.c_on do since := 0.0;
+        edge line.lc.barriers.c_lower when since >= PRESIGNAL_TIME do since := 0.0;
+        edge line.lc.barriers.c_raise do since := 0.0;
+        edge line.lc.barriers.u_down, line.lc.barriers.u_up when since >= BARRIER_TIME;
+end
+
 group timers:
     b1: BlockTimer(line.b1.u_train_entered, line.b1.u_train_left, line.b1.is_occupied, false,      b2.settled);
     b2: BlockTimer(line.b2.u_train_entered, line.b2.u_train_left, line.b2.is_occupied, b1.settled, b3.settled);

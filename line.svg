@@ -754,5 +754,27 @@
       <rect style="fill:#00ff00;stroke:none" id="cat-b-btn-bg" width="128.69344" height="33.941128" x="469.49136" y="410" />
       <text xml:space="preserve" style="font-size:16px;line-height:1.25;font-family:Arial;text-anchor:middle" x="533.84" y="432.5" id="cat-b-txt">b4-b6: on</text>
     </g>
+    <text xml:space="preserve" style="font-style:italic;font-size:21.3334px;line-height:1.25;font-family:Arial;text-anchor:start" x="640" y="320">Level crossing (b4)</text>
+    <circle id="lc-light" cx="660" cy="345" r="10" style="fill:darkgray;stroke:#000000;stroke-width:1.5" />
+    <rect x="696" y="345" width="8" height="30" style="fill:#000000" />
+    <rect id="lc-barrier" x="700" y="351" width="110" height="8" style="fill:#ff0000;stroke:#000000;stroke-width:1" />
+    <text xml:space="preserve" id="lc-status" style="font-size:16px;line-height:1.25;font-family:Arial;text-anchor:start" x="830" y="362">not closed</text>
+    <g id="lc-lamp-btn">
+      <rect style="fill:#00ff00;stroke:none" id="lc-lamp-btn-bg" width="128.69344" height="33.941128" x="640" y="410" />
+      <text xml:space="preserve" style="font-size:16px;line-height:1.25;font-family:Arial;text-anchor:middle" x="704.35" y="432.5" id="lc-lamp-txt">lamp ok</text>
+    </g>
+    <g id="lc-mech-btn">
+      <rect style="fill:#00ff00;stroke:none" id="lc-mech-btn-bg" width="128.69344" height="33.941128" x="777.7" y="410" />
+      <text xml:space="preserve" style="font-size:16px;line-height:1.25;font-family:Arial;text-anchor:middle" x="842.05" y="432.5" id="lc-mech-txt">barrier ok</text>
+    </g>
+    <g id="lc-power-btn">
+      <rect style="fill:#00ff00;stroke:none" id="lc-power-btn-bg" width="128.69344" height="33.941128" x="915.4" y="410" />
+      <text xml:space="preserve" style="font-size:16px;line-height:1.25;font-family:Arial;text-anchor:middle" x="979.75" y="432.5" id="lc-power-txt">power on</text>
+    </g>
+    <polygon id="lc-road" points="474,112 485,112 479,134 468,134" style="fill:darkgray;fill-opacity:0.9;stroke:#000000;stroke-width:1" />
+    <g id="lc-cross-mark" style="stroke:#d40000;stroke-width:3;stroke-linecap:round">
+      <line x1="549" y1="52" x2="563" y2="66" />
+      <line x1="563" y1="52" x2="549" y2="66" />
+    </g>
   </g>
 </svg>
