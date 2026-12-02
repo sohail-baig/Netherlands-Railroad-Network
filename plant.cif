@@ -5,6 +5,9 @@ enum Aspect = GREEN, YELLOW, RED;
 // The maximum speed
 type Speed = int[0..14];
 
+// Which train is on a block; 0 means no train. Only train 1 exists for now.
+type TrainId = int[0..1];
+
 // User controlled: permitted direction of travel
 // Algebraic: usual maximum speed for this track section
 // Algebraic: next section (relative to direction of travel) is free
@@ -75,9 +78,88 @@ end
 //                              ^
 // max entrance speed from UP _/
 //
-plant def Block(alg Speed default_max_speed; SectionalDirectionLocking s):
+// The train itself only knows its health and what the driver wants. Where it is, is known by the blocks.
+group def Train(alg bool at_buffer; alg DirectionOfTravel initial_dir):
+
+    plant traction:
+        uncontrollable u_fault, u_repaired;
+
+        location Ok:
+            initial;
+            marked;
+            edge u_fault goto Faulty;
+
+        location Faulty:
+            edge u_repaired goto Ok;
+    end
+
+    // Brakes fail safe: losing brake pressure applies them, so a faulty train stops where it is.
+    plant brakes:
+        uncontrollable u_fault, u_repaired;
+
+        location Ok:
+            initial;
+            marked;
+            edge u_fault goto Applied;
+
+        location Applied:
+            edge u_repaired goto Ok;
+    end
+
+    // The driver only stops and turns around at the end of the line (at_buffer: standing at a station, facing the end).
+    plant drive:
+        controllable c_start, c_stop, c_reverse;
+
+        disc DirectionOfTravel dir = initial_dir;
+
+        location Standing:
+            initial;
+            marked;
+            edge c_start when traction.Ok and brakes.Ok and not at_buffer goto Running;
+            edge c_reverse when at_buffer do dir := if dir = DIR_UP: DIR_DOWN else DIR_UP end;
+
+        location Running:
+            edge c_stop when at_buffer goto Standing;
+    end
+
+    alg DirectionOfTravel dir = drive.dir;
+    alg bool traction_ok = traction.Ok;
+    alg bool brakes_ok = brakes.Ok;
+    alg bool ready = traction_ok and brakes_ok;
+    alg bool can_move = drive.Running and ready;
+
+end
+
+// One overhead-line section; a train only has power while the section above it is energized.
+plant def CatenarySection():
+    uncontrollable u_trip;
+    controllable c_reclose;
+
+    alg bool energized = Energized;
+
+    location Energized:
+        initial;
+        marked;
+        edge u_trip goto Tripped;
+
+    location Tripped:
+        edge c_reclose goto Energized;
+end
+
+// The block knows which train is on it, and moves that train to a neighbouring block. The neighbours' state comes in as
+// parameters; at the ends of the line these are constants. A train covers at most two blocks: it first enters the next
+// block and only then leaves the previous one.
+//
+// entry_up_ok / entry_down_ok: the signal guarding entry into this block (travelling up / down) does not show red.
+// They are passed as pass_max_speed > 0 rather than aspect != RED, as synthesis cannot handle the function calls in aspect.
+plant def Block(alg Speed default_max_speed; SectionalDirectionLocking s; Train t1;
+                alg TrainId down_occupant, up_occupant; alg bool down_offers_up, up_offers_down;
+                alg bool entry_up_ok, entry_down_ok; alg bool catenary_ok;
+                alg TrainId initial_occupant; alg bool terminus):
 
     uncontrollable u_train_entered, u_train_left;
+
+    disc TrainId occupant = initial_occupant;
 
     alg Speed internal_max_speed = default_max_speed;
 
@@ -85,15 +167,33 @@ plant def Block(alg Speed default_max_speed; SectionalDirectionLocking s):
 
     alg bool is_occupied = Occupied;
 
+    // A second train would add an "or occupant = 2 and t2..." term here.
+    alg DirectionOfTravel train_dir = if occupant = 1: t1.dir else DIR_NONE end;
+    alg bool train_ready = occupant = 1 and t1.ready;
+    alg bool train_moving = occupant = 1 and t1.can_move;
+
+    // The train is entirely within this block, so it may move on (if it has power here).
+    alg bool whole = occupant != 0 and down_occupant != occupant and up_occupant != occupant;
+    alg bool offers_up = whole and train_dir = DIR_UP and train_moving and catenary_ok;
+    alg bool offers_down = whole and train_dir = DIR_DOWN and train_moving and catenary_ok;
+
     location Free:
-        initial;
+        initial initial_occupant = 0;
         marked;
-        edge u_train_entered goto Occupied;
+        edge u_train_entered when down_offers_up and entry_up_ok do occupant := down_occupant goto Occupied;
+        edge u_train_entered when up_offers_down and entry_down_ok do occupant := up_occupant goto Occupied;
         // When should we allow the direction to be changed?
         edge s.c_lock_direction_up, s.c_lock_direction_down, s.c_release_direction;
 
+    // A train standing at a station is a fine place to end up; one stuck on the open line is not.
     location Occupied:
-        edge u_train_left goto Free;
+        initial initial_occupant != 0;
+        marked terminus;
+        // The tail leaves once the head is in the next block.
+        edge u_train_left when train_moving and
+                               (train_dir = DIR_UP and up_occupant = occupant or
+                                train_dir = DIR_DOWN and down_occupant = occupant)
+                          do occupant := 0 goto Free;
 
 end
 
@@ -111,7 +211,7 @@ group def AutomaticSignal(Block b; alg BlockSide side; alg Speed entrance_into_n
 
     // The maximum speed that the block may be entered / the signal may be passed with (equivalent notions in our case).
     alg Speed pass_max_speed =
-        if b.locked_direction in {DIR_NONE, dir_from_block_side(side)} and b.Free: b.internal_max_speed else 0 end;
+        if (b.locked_direction = DIR_NONE or b.locked_direction = dir_from_block_side(side)) and b.Free: b.internal_max_speed else 0 end;
 
     // Does _not_ correspond to what the signal at the start of the block shows!
     alg Speed target_max_speed =
@@ -202,12 +302,24 @@ group line:
     requirement invariant sdl_final_down.Released;
     requirement invariant sdl_final_up.Released;
 
-    b1: Block(4,  sdl_final_down);
-    b2: Block(14, sdl_open_line);
-    b3: Block(14, sdl_open_line);
-    b4: Block(14, sdl_open_line);
-    b5: Block(14, sdl_open_line);
-    b6: Block(4,  sdl_final_up);
+    // Train 1 starts at the down station, facing up.
+    t1: Train(b1.whole and b1.train_dir = DIR_DOWN or b6.whole and b6.train_dir = DIR_UP, DIR_UP);
+
+    // Two overhead-line sections: b1-b3 and b4-b6.
+    cat_a: CatenarySection();
+    cat_b: CatenarySection();
+
+    //                                       down neighbour         up neighbour           entry signals (up, down)
+    b1: Block(4,  sdl_final_down, t1, 0,           b2.occupant, false,         b2.offers_down, false,             s21.pass_max_speed > 0, cat_a.energized, 1, true);
+    b2: Block(14, sdl_open_line,  t1, b1.occupant, b3.occupant, b1.offers_up,  b3.offers_down, s11.pass_max_speed > 0, s22.pass_max_speed > 0, cat_a.energized, 0, false);
+    b3: Block(14, sdl_open_line,  t1, b2.occupant, b4.occupant, b2.offers_up,  b4.offers_down, s12.pass_max_speed > 0, s23.pass_max_speed > 0, cat_a.energized, 0, false);
+    b4: Block(14, sdl_open_line,  t1, b3.occupant, b5.occupant, b3.offers_up,  b5.offers_down, s13.pass_max_speed > 0, s24.pass_max_speed > 0, cat_b.energized, 0, false);
+    b5: Block(14, sdl_open_line,  t1, b4.occupant, b6.occupant, b4.offers_up,  b6.offers_down, s14.pass_max_speed > 0, s25.pass_max_speed > 0, cat_b.energized, 0, false);
+    b6: Block(4,  sdl_final_up,   t1, b5.occupant, 0,           b5.offers_up,  false,          s15.pass_max_speed > 0, false,             cat_b.energized, 0, true);
+
+    // Only clear a departure signal for a train that is fit to run.
+    requirement s11.c_lock needs b1.train_ready;
+    requirement s25.c_lock needs b6.train_ready;
 
     s11: DepartureSignal(b2, sdl_open_line, BS_DOWN, s12.pass_max_speed);
     s12: AutomaticSignal(b3, BS_DOWN, s13.pass_max_speed);
@@ -222,11 +334,3 @@ group line:
     s25: DepartureSignal(b5, sdl_open_line, BS_UP, s24.pass_max_speed);
 
 end
-
-// plant def PowerStation():
-//
-// end
-
-// plant def OverheadWire():
-//
-// end
