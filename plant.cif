@@ -207,11 +207,13 @@ func Aspect aspect_from_pass_and_target_speed(Speed pass_max_speed, target_max_s
     end;
 end
 
-group def AutomaticSignal(Block b; alg BlockSide side; alg Speed entrance_into_next_max_speed):
+// crossing_ok: false while a level crossing in this block is not proven closed (the signal then covers the crossing).
+group def AutomaticSignal(Block b; alg BlockSide side; alg Speed entrance_into_next_max_speed; alg bool crossing_ok):
 
     // The maximum speed that the block may be entered / the signal may be passed with (equivalent notions in our case).
     alg Speed pass_max_speed =
-        if (b.locked_direction = DIR_NONE or b.locked_direction = dir_from_block_side(side)) and b.Free: b.internal_max_speed else 0 end;
+        if (b.locked_direction = DIR_NONE or b.locked_direction = dir_from_block_side(side)) and b.Free and crossing_ok:
+            b.internal_max_speed else 0 end;
 
     // Does _not_ correspond to what the signal at the start of the block shows!
     alg Speed target_max_speed =
@@ -291,6 +293,104 @@ plant def FinalSignal(Block b):
 
 end
 
+// AHOB: automatic level crossing with lights and half barriers. It closes for a train heading towards it (approaching)
+// and reports proven_closed to the signals covering it. The controller is not written here: synthesis derives when to
+// switch the lights and move the barriers from the requirements below.
+group def LevelCrossing(alg bool approaching, on_crossing):
+
+    // Hardware health; each can be broken and repaired independently.
+    plant lamp:
+        uncontrollable u_fault, u_repaired;
+
+        location Ok:
+            initial;
+            marked;
+            edge u_fault goto Failed;
+
+        location Failed:
+            edge u_repaired goto Ok;
+    end
+
+    plant mechanism:
+        uncontrollable u_fault, u_repaired;
+
+        location Ok:
+            initial;
+            marked;
+            edge u_fault goto Faulty;
+
+        location Faulty:
+            edge u_repaired goto Ok;
+    end
+
+    // On power loss the barriers drop by gravity and the lights keep flashing on battery: the road stays closed.
+    plant power:
+        uncontrollable u_loss, u_restored;
+
+        location On:
+            initial;
+            marked;
+            edge u_loss goto Lost;
+
+        location Lost:
+            edge u_restored goto On;
+    end
+
+    plant lights:
+        controllable c_on, c_off;
+
+        location Off:
+            initial;
+            marked;
+            edge c_on goto Flashing;
+            edge power.u_loss goto Flashing;
+
+        location Flashing:
+            edge c_off goto Off;
+            edge power.u_loss;
+    end
+
+    // A faulty mechanism never reports the barriers down (or up), so the crossing is never proven closed.
+    plant barriers:
+        controllable c_lower, c_raise;
+        uncontrollable u_down, u_up;
+
+        location Up:
+            initial;
+            marked;
+            edge c_lower goto Lowering;
+            edge power.u_loss goto Down;
+
+        location Lowering:
+            edge u_down when mechanism.Ok goto Down;
+            edge power.u_loss goto Down;
+
+        location Down:
+            edge c_raise when power.On goto Raising;
+            edge power.u_loss;
+
+        location Raising:
+            edge u_up when mechanism.Ok goto Up;
+            edge power.u_loss goto Down;
+    end
+
+    alg bool lights_showing = lights.Flashing and lamp.Ok;
+    alg bool proven_closed = lights_showing and barriers.Down;
+
+    alg bool lamp_ok = lamp.Ok;
+    alg bool mechanism_ok = mechanism.Ok;
+    alg bool power_on = power.On;
+    alg bool barriers_up = barriers.Up;
+    alg bool barriers_down = barriers.Down;
+
+    // Pre-signalling: road users get the lights first, then the barriers come down (the time is in hybrid.cif).
+    requirement lights.c_on needs approaching;
+    requirement barriers.c_lower needs lights.Flashing and approaching;
+    requirement barriers.c_raise needs not approaching and not on_crossing;
+    requirement lights.c_off needs barriers.Up and not approaching and not on_crossing;
+
+end
+
 group line:
 
     sdl_final_down: SectionalDirectionLocking();
@@ -317,20 +417,23 @@ group line:
     b5: Block(14, sdl_open_line,  t1, b4.occupant, b6.occupant, b4.offers_up,  b6.offers_down, s14.pass_max_speed > 0, s25.pass_max_speed > 0, cat_b.energized, 0, false);
     b6: Block(4,  sdl_final_up,   t1, b5.occupant, 0,           b5.offers_up,  false,          s15.pass_max_speed > 0, false,             cat_b.energized, 0, true);
 
+    // Level crossing in b4; a train heading towards it in b3 (up) or b5 (down) closes it.
+    lc: LevelCrossing(b3.train_dir = DIR_UP or b5.train_dir = DIR_DOWN, b4.is_occupied);
+
     // Only clear a departure signal for a train that is fit to run.
     requirement s11.c_lock needs b1.train_ready;
     requirement s25.c_lock needs b6.train_ready;
 
     s11: DepartureSignal(b2, sdl_open_line, BS_DOWN, s12.pass_max_speed);
-    s12: AutomaticSignal(b3, BS_DOWN, s13.pass_max_speed);
-    s13: AutomaticSignal(b4, BS_DOWN, s14.pass_max_speed);
-    s14: AutomaticSignal(b5, BS_DOWN, s15.pass_max_speed);
+    s12: AutomaticSignal(b3, BS_DOWN, s13.pass_max_speed, true);
+    s13: AutomaticSignal(b4, BS_DOWN, s14.pass_max_speed, lc.proven_closed);
+    s14: AutomaticSignal(b5, BS_DOWN, s15.pass_max_speed, true);
     s15: FinalSignal(b6);
 
     s21: FinalSignal(b1);
-    s22: AutomaticSignal(b2, BS_UP, s21.pass_max_speed);
-    s23: AutomaticSignal(b3, BS_UP, s22.pass_max_speed);
-    s24: AutomaticSignal(b4, BS_UP, s23.pass_max_speed);
+    s22: AutomaticSignal(b2, BS_UP, s21.pass_max_speed, true);
+    s23: AutomaticSignal(b3, BS_UP, s22.pass_max_speed, true);
+    s24: AutomaticSignal(b4, BS_UP, s23.pass_max_speed, lc.proven_closed);
     s25: DepartureSignal(b5, sdl_open_line, BS_UP, s24.pass_max_speed);
 
 end

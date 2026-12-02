@@ -67,6 +67,30 @@ group def Train():
     input bool traction_ok, brakes_ok;
 end
 
+group def LevelCrossing():
+    group lamp:
+        uncontrollable u_fault, u_repaired;
+    end
+    group mechanism:
+        uncontrollable u_fault, u_repaired;
+    end
+    group power:
+        uncontrollable u_loss, u_restored;
+    end
+
+    input bool lights_showing, proven_closed, lamp_ok, mechanism_ok, power_on, barriers_up, barriers_down;
+end
+
+// Barrier arm angle around its pivot: down, moving, up.
+func string barrier_transform(bool up, down):
+    return "rotate(" + (if down: "0" elif up: "-80" else "-40" end) + ",700,355)";
+end
+
+// Colour of the road where it crosses the track: open, closing/opening, barriers down.
+func string road_color(bool barriers_up, barriers_down, lights_showing):
+    return if barriers_down: "red" elif barriers_up and not lights_showing: "darkgray" else "orange" end;
+end
+
 group def CatenarySection():
     uncontrollable u_trip;
     controllable c_reclose;
@@ -81,6 +105,7 @@ group line:
     t1: Train();
     cat_a: CatenarySection();
     cat_b: CatenarySection();
+    lc: LevelCrossing();
 
     // Faults only happen when clicked: in SVG input mode, events without a button would fire on their own.
     svgin id "t1-traction-btn" event if t1.traction_ok: t1.traction.u_fault else t1.traction.u_repaired end;
@@ -97,6 +122,23 @@ group line:
     svgout id "t1-brakes-txt"   text value if t1.brakes_ok:   "brakes ok"   else "brakes applied" end;
     svgout id "cat-a-txt"       text value if cat_a.energized: "b1-b3: on" else "b1-b3: off" end;
     svgout id "cat-b-txt"       text value if cat_b.energized: "b4-b6: on" else "b4-b6: off" end;
+
+    svgin id "lc-lamp-btn"  event if lc.lamp_ok:      lc.lamp.u_fault      else lc.lamp.u_repaired      end;
+    svgin id "lc-mech-btn"  event if lc.mechanism_ok: lc.mechanism.u_fault else lc.mechanism.u_repaired end;
+    svgin id "lc-power-btn" event if lc.power_on:     lc.power.u_loss      else lc.power.u_restored     end;
+
+    svgout id "lc-lamp-btn-bg"  attr "fill" value ok_svg_color(lc.lamp_ok);
+    svgout id "lc-mech-btn-bg"  attr "fill" value ok_svg_color(lc.mechanism_ok);
+    svgout id "lc-power-btn-bg" attr "fill" value ok_svg_color(lc.power_on);
+
+    svgout id "lc-lamp-txt"  text value if lc.lamp_ok:      "lamp ok"      else "lamp fault"      end;
+    svgout id "lc-mech-txt"  text value if lc.mechanism_ok: "barrier ok"   else "barrier fault"   end;
+    svgout id "lc-power-txt" text value if lc.power_on:     "power on"     else "power lost"      end;
+
+    svgout id "lc-light"   attr "fill" value if lc.lights_showing: "red" else "darkgray" end;
+    svgout id "lc-barrier" attr "transform" value barrier_transform(lc.barriers_up, lc.barriers_down);
+    svgout id "lc-status"  text value if lc.proven_closed: "proven closed" else "not closed" end;
+    svgout id "lc-road"    attr "fill" value road_color(lc.barriers_up, lc.barriers_down, lc.lights_showing);
 
     b1: Block();
     b2: Block();
