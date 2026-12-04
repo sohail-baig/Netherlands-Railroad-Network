@@ -153,12 +153,13 @@ end
 //
 // entry_up_ok / entry_down_ok: the signal guarding entry into this block (travelling up / down) does not show red.
 // They are passed as pass_max_speed > 0 rather than aspect != RED, as synthesis cannot handle the function calls in aspect.
+// COMMENT(Rutger): what about not using aspect != RED? I changed it and it seems to be fine with synthesis.
 plant def Block(alg Speed default_max_speed; SectionalDirectionLocking s; Train t1;
                 alg TrainId down_occupant, up_occupant; alg bool down_offers_up, up_offers_down;
                 alg bool entry_up_ok, entry_down_ok; alg bool catenary_ok;
                 alg TrainId initial_occupant; alg bool terminus):
 
-    uncontrollable u_train_entered, u_train_left;
+    uncontrollable u_train_entered_from_up, u_train_entered_from_down, u_train_left;
 
     disc TrainId occupant = initial_occupant;
 
@@ -170,19 +171,19 @@ plant def Block(alg Speed default_max_speed; SectionalDirectionLocking s; Train 
 
     // A second train would add an "or occupant = 2 and t2..." term here.
     alg DirectionOfTravel train_dir = if occupant = 1: t1.dir else DIR_NONE end;
-    alg bool train_ready = occupant = 1 and t1.ready;
+    alg bool train_ready  = occupant = 1 and t1.ready;
     alg bool train_moving = occupant = 1 and t1.can_move;
 
     // The train is entirely within this block, so it may move on (if it has power here).
-    alg bool whole = occupant != 0 and down_occupant != occupant and up_occupant != occupant;
-    alg bool offers_up = whole and train_dir = DIR_UP and train_moving and catenary_ok;
+    alg bool whole       = occupant != 0 and down_occupant != occupant and up_occupant != occupant;
+    alg bool offers_up   = whole and train_dir = DIR_UP   and train_moving and catenary_ok;
     alg bool offers_down = whole and train_dir = DIR_DOWN and train_moving and catenary_ok;
 
     location Free:
         initial initial_occupant = 0;
         marked;
-        edge u_train_entered when down_offers_up and entry_up_ok do occupant := down_occupant goto Occupied;
-        edge u_train_entered when up_offers_down and entry_down_ok do occupant := up_occupant goto Occupied;
+        edge u_train_entered_from_down when down_offers_up and entry_up_ok   do occupant := down_occupant goto Occupied;
+        edge u_train_entered_from_up   when up_offers_down and entry_down_ok do occupant := up_occupant   goto Occupied;
         // When should we allow the direction to be changed?
         edge s.c_lock_direction_up, s.c_lock_direction_down, s.c_release_direction;
 
@@ -439,16 +440,16 @@ plant def DepartureSignal(Block b; SectionalDirectionLocking s; alg BlockSide si
         initial;
         marked;
         edge s.c_lock_direction_up, s.c_lock_direction_down goto Lockable;
-        edge b.u_train_entered;
+        edge b.u_train_entered_from_up, b.u_train_entered_from_down;
 
     location Lockable:
         edge s.c_release_direction goto Reset;
         edge c_lock when s.locked_direction = dir_from_block_side(side) goto Locked;
-        edge b.u_train_entered;
+        edge b.u_train_entered_from_up, b.u_train_entered_from_down;
 
     location Locked:
         edge c_reset goto Lockable;
-        edge b.u_train_entered goto Lockable; // go to released state after the train has departed
+        edge b.u_train_entered_from_up, b.u_train_entered_from_down goto Lockable; // go to released state after the train has departed
 
 end
 
@@ -474,11 +475,10 @@ plant def FinalSignal(Block b):
         initial;
         marked;
         edge c_lock when not b.Occupied goto Locked;
-        edge b.u_train_entered; // TODO: necessary?
+        edge b.u_train_entered_from_up, b.u_train_entered_from_down; // TODO: necessary?
 
     location Locked:
-        edge c_reset goto Reset;
-        edge b.u_train_entered goto Reset;
+        edge c_reset, b.u_train_entered_from_up, b.u_train_entered_from_down goto Reset;
 
     requirement invariant b.internal_max_speed = 4;
     requirement invariant Locked => b.Free;
@@ -601,20 +601,22 @@ group line:
     cat_a: CatenarySection();
     cat_b: CatenarySection();
 
-    //                                       down neighbour         up neighbour           entry signals (up, down)
-    b1: Block(4,  sdl_final_down, t1, 0,           b2.occupant, false,         b2.offers_down, false,             s21.pass_max_speed > 0, cat_a.energized, 1, true);
-    b2: Block(14, sdl_open_line,  t1, b1.occupant, b3.occupant, b1.offers_up,  b3.offers_down, s11.pass_max_speed > 0, s22.pass_max_speed > 0, cat_a.energized, 0, false);
-    b3: Block(14, sdl_open_line,  t1, b2.occupant, b4.occupant, b2.offers_up,  b4.offers_down, s12.pass_max_speed > 0, s23.pass_max_speed > 0, cat_a.energized, 0, false);
-    b4: Block(14, sdl_open_line,  t1, b3.occupant, b5.occupant, b3.offers_up,  b5.offers_down, s13.pass_max_speed > 0, s24.pass_max_speed > 0, cat_b.energized, 0, false);
-    b5: Block(14, sdl_open_line,  t1, b4.occupant, b6.occupant, b4.offers_up,  b6.offers_down, s14.pass_max_speed > 0, s25.pass_max_speed > 0, cat_b.energized, 0, false);
-    b6: Block(4,  sdl_final_up,   t1, b5.occupant, 0,           b5.offers_up,  false,          s15.pass_max_speed > 0, false,             cat_b.energized, 0, true);
+    //                                 _______________________   ____________________________   ___________________________________
+    //                                /    down neighbour     \ /        up neighbour        \ /     entry signals (up, down)      \
+    b1: Block(4,  sdl_final_down, t1, 0,           b2.occupant, false,         b2.offers_down, false,             s21.aspect != RED, cat_a.energized, 1, true);
+    b2: Block(14, sdl_open_line,  t1, b1.occupant, b3.occupant, b1.offers_up,  b3.offers_down, s11.aspect != RED, s22.aspect != RED, cat_a.energized, 0, false);
+    b3: Block(14, sdl_open_line,  t1, b2.occupant, b4.occupant, b2.offers_up,  b4.offers_down, s12.aspect != RED, s23.aspect != RED, cat_a.energized, 0, false);
+    b4: Block(14, sdl_open_line,  t1, b3.occupant, b5.occupant, b3.offers_up,  b5.offers_down, s13.aspect != RED, s24.aspect != RED, cat_b.energized, 0, false);
+    b5: Block(14, sdl_open_line,  t1, b4.occupant, b6.occupant, b4.offers_up,  b6.offers_down, s14.aspect != RED, s25.aspect != RED, cat_b.energized, 0, false);
+    b6: Block(4,  sdl_final_up,   t1, b5.occupant, 0,           b5.offers_up,  false,          s15.aspect != RED, false,             cat_b.energized, 0, true);
 
     // Level crossing in b4; a train heading towards it in b3 (up) or b5 (down) closes it.
     lc: LevelCrossing(b3.train_dir = DIR_UP or b5.train_dir = DIR_DOWN, b4.is_occupied);
 
     // Only clear a departure signal for a train that is fit to run.
-    requirement s11.c_lock needs b1.train_ready;
-    requirement s25.c_lock needs b6.train_ready;
+    // COMMENT(Rutger): I think that this is a bit unrealistic.
+    // requirement s11.c_lock needs b1.train_ready;
+    // requirement s25.c_lock needs b6.train_ready;
 
     s11: DepartureSignal(b2, sdl_open_line, BS_DOWN, s12.pass_max_speed);
     s12: AutomaticSignal(b3, BS_DOWN, s13.pass_max_speed, true);

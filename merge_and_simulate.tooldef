@@ -8,7 +8,7 @@ cifdatasynth(
 
 cifmerge(
     "simulation.cif",
-    "hybrid.cif",
+    "controlled_system.cif",
     "--output=simulation_merged.cif",
 );
 

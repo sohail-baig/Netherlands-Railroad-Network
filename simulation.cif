@@ -1,7 +1,6 @@
 svgfile "line.svg";
 
-enum DirectionOfTravel = DIR_NONE, DIR_UP, DIR_DOWN;
-enum Aspect = GREEN, YELLOW, RED;
+import "hybrid.cif";
 
 func string aspect_svg_color(Aspect a):
     return switch a:
@@ -27,20 +26,6 @@ func string dir_to_string(DirectionOfTravel dir):
     end;
 end
 
-group def SectionalDirectionLocking():
-
-    // Change the permitted direction of travel. Only permitted on blocks where there is no train.
-    // Not performed directly on a single block however, but instead on a whole section.
-    controllable c_lock_direction_up, c_lock_direction_down, c_release_direction; // should these events actually be controllable?
-
-    input DirectionOfTravel locked_direction;
-
-end
-
-group def Block():
-    input bool is_occupied;
-end
-
 group def AutomaticSignal():
     input Aspect aspect;
 end
@@ -50,6 +35,16 @@ group def LockableSignal():
 
     input Aspect aspect;
     input bool is_locked;
+end
+
+group def SectionalDirectionLocking():
+
+    // Change the permitted direction of travel. Only permitted on blocks where there is no train.
+    // Not performed directly on a single block however, but instead on a whole section.
+    controllable c_lock_direction_up, c_lock_direction_down, c_release_direction; // should these events actually be controllable?
+
+    input DirectionOfTravel locked_direction;
+
 end
 
 func string ok_svg_color(bool ok):
@@ -65,20 +60,6 @@ group def Train():
     end
 
     input bool traction_ok, brakes_ok;
-end
-
-group def LevelCrossing():
-    group lamp:
-        uncontrollable u_fault, u_repaired;
-    end
-    group mechanism:
-        uncontrollable u_fault, u_repaired;
-    end
-    group power:
-        uncontrollable u_loss, u_restored;
-    end
-
-    input bool lights_showing, proven_closed, lamp_ok, mechanism_ok, power_on, barriers_up, barriers_down;
 end
 
 // Barrier arm angle around its pivot: down, moving, up.
@@ -100,12 +81,9 @@ end
 
 group line:
 
-    sdl_open_line: SectionalDirectionLocking();
-
     t1: Train();
     cat_a: CatenarySection();
     cat_b: CatenarySection();
-    lc: LevelCrossing();
 
     // Faults only happen when clicked: in SVG input mode, events without a button would fire on their own.
     svgin id "t1-traction-btn" event if t1.traction_ok: t1.traction.u_fault else t1.traction.u_repaired end;
@@ -140,12 +118,7 @@ group line:
     svgout id "lc-status"  text value if lc.proven_closed: "proven closed" else "not closed" end;
     svgout id "lc-road"    attr "fill" value road_color(lc.barriers_up, lc.barriers_down, lc.lights_showing);
 
-    b1: Block();
-    b2: Block();
-    b3: Block();
-    b4: Block();
-    b5: Block();
-    b6: Block();
+    sdl_open_line: SectionalDirectionLocking();
 
     s11: LockableSignal();
     s12: AutomaticSignal();

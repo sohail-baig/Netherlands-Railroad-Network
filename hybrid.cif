@@ -1,5 +1,3 @@
-import "controlled_system.cif";
-
 // Simulation only: a train needs some time to run through a block, otherwise it would jump along the whole line at
 // once. Each block keeps its own stopwatch, so a timer only takes part in its own block's two events.
 //
@@ -7,16 +5,69 @@ import "controlled_system.cif";
 // block once the head has been in the new block for STEP_TIME. "Settled" neighbours tell which of the two applies.
 const real STEP_TIME = 1.0;
 
-automaton def BlockTimer(uncontrollable entered, left; alg bool occupied, down_settled, up_settled):
-    cont since_entry der 1.0;
+enum BlockSide = BS_UP, BS_DOWN;
+enum DirectionOfTravel = DIR_NONE, DIR_UP, DIR_DOWN;
+enum Aspect = GREEN, YELLOW, RED;
 
-    alg bool settled = occupied and since_entry > STEP_TIME;
+group def Block():
+    uncontrollable u_train_entered_from_up, u_train_entered_from_down, u_train_left;
+
+    input DirectionOfTravel locked_direction;
+
+    input bool is_occupied, entry_up_ok, entry_down_ok;
+end
+
+plant def BlockTimer(Block b; alg bool down_settled, up_settled):
+    // The amount of time that this block has been enterable for (from each direction).
+    cont enterable_from_up_for   = 0.0 der if b.entry_down_ok: 1.0 else 0.0 end;
+    cont enterable_from_down_for = 0.0 der if b.entry_up_ok:   1.0 else 0.0 end;
+    // The amount of time since t;he last train entered this section.
+    cont since_entry = 0.0 der if b.is_occupied: 1.0 else 0.0 end;
+
+    alg bool settled = b.is_occupied and since_entry > STEP_TIME;
 
     location:
         initial;
         marked;
-        edge entered when down_settled or up_settled do since_entry := 0.0;
-        edge left when down_settled or up_settled;
+        edge when not b.entry_up_ok   and enterable_from_down_for != 0 do enterable_from_down_for := 0.0;
+        edge when not b.entry_down_ok and enterable_from_up_for   != 0 do enterable_from_up_for   := 0.0;
+        edge b.u_train_entered_from_up   when b.entry_down_ok and up_settled   and enterable_from_up_for   > STEP_TIME do since_entry := 0.0;
+        edge b.u_train_entered_from_down when b.entry_up_ok   and down_settled and enterable_from_down_for > STEP_TIME do since_entry := 0.0;
+        edge b.u_train_left              when down_settled or up_settled;
+end
+
+group def LevelCrossing():
+    group lamp:
+        uncontrollable u_fault, u_repaired;
+    end
+    group mechanism:
+        uncontrollable u_fault, u_repaired;
+    end
+    group power:
+        uncontrollable u_loss, u_restored;
+    end
+
+    group lights:
+        controllable c_on;
+    end
+
+    group barriers:
+        controllable c_lower, c_raise;
+        uncontrollable u_down, u_up;
+    end
+
+    input bool lights_showing, proven_closed, lamp_ok, mechanism_ok, power_on, barriers_up, barriers_down;
+end
+
+group line:
+    lc: LevelCrossing();
+
+    b1: Block();
+    b2: Block();
+    b3: Block();
+    b4: Block();
+    b5: Block();
+    b6: Block();
 end
 
 // Level crossing timing: lights flash for PRESIGNAL_TIME before the barriers start moving, and the barriers take
@@ -25,7 +76,7 @@ end
 const real PRESIGNAL_TIME = 0.3;
 const real BARRIER_TIME = 0.5;
 
-automaton crossing_timer:
+plant crossing_timer:
     cont since der 1.0;
 
     location:
@@ -38,10 +89,10 @@ automaton crossing_timer:
 end
 
 group timers:
-    b1: BlockTimer(line.b1.u_train_entered, line.b1.u_train_left, line.b1.is_occupied, false,      b2.settled);
-    b2: BlockTimer(line.b2.u_train_entered, line.b2.u_train_left, line.b2.is_occupied, b1.settled, b3.settled);
-    b3: BlockTimer(line.b3.u_train_entered, line.b3.u_train_left, line.b3.is_occupied, b2.settled, b4.settled);
-    b4: BlockTimer(line.b4.u_train_entered, line.b4.u_train_left, line.b4.is_occupied, b3.settled, b5.settled);
-    b5: BlockTimer(line.b5.u_train_entered, line.b5.u_train_left, line.b5.is_occupied, b4.settled, b6.settled);
-    b6: BlockTimer(line.b6.u_train_entered, line.b6.u_train_left, line.b6.is_occupied, b5.settled, false);
+    b1: BlockTimer(line.b1, false,      b2.settled);
+    b2: BlockTimer(line.b2, b1.settled, b3.settled);
+    b3: BlockTimer(line.b3, b2.settled, b4.settled);
+    b4: BlockTimer(line.b4, b3.settled, b5.settled);
+    b5: BlockTimer(line.b5, b4.settled, b6.settled);
+    b6: BlockTimer(line.b6, b5.settled, false);
 end
