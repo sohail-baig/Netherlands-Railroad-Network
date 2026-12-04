@@ -1,6 +1,7 @@
 enum BlockSide = BS_UP, BS_DOWN;
 enum DirectionOfTravel = DIR_NONE, DIR_UP, DIR_DOWN;
 enum Aspect = GREEN, YELLOW, RED;
+enum SwitchPosition = SW_NORMAL, SW_REVERSE, SW_BETWEEN, SW_UNKNOWN;
 
 // The maximum speed
 type Speed = int[0..14];
@@ -194,6 +195,197 @@ plant def Block(alg Speed default_max_speed; SectionalDirectionLocking s; Train 
                                (train_dir = DIR_UP and up_occupant = occupant or
                                 train_dir = DIR_DOWN and down_occupant = occupant)
                           do occupant := 0 goto Free;
+
+end
+
+plant def Turnout(Block stem; Block normal_leg; Block reverse_leg):
+
+    // Controller-driven: request a route, or release the current one.
+    controllable
+        c_route_normal,     // reserve the normal route
+        c_route_reverse,    // reserve the reverse route
+        c_release_route;    // drop the current route reservation
+
+    uncontrollable
+        u_switch_motion_complete,   // points have finished travelling
+        u_drive_failure,            // motor failure
+        u_detection_failure,        // position detector failure
+        u_lock_failure,             // point lock failure
+        u_power_failure,            // loss of traction/control supply
+        u_maintenance_complete;     // fault has been repaired
+
+
+    alg bool is_free = stem.Free;
+
+    // SW_BETWEEN covers the transient
+    // moving states; SW_UNKNOWN covers every fault.  The stable-states
+
+    alg SwitchPosition position =
+        switch self:
+            case Normal:             SW_NORMAL
+            case NormalRouteLocked:  SW_NORMAL
+            case MovingToReverse:    SW_BETWEEN
+            case MovingToNormal:     SW_BETWEEN
+            case Reverse:            SW_REVERSE
+            case ReverseRouteLocked: SW_REVERSE
+            case FailedDrive:        SW_UNKNOWN
+            case FailedDetection:    SW_UNKNOWN
+            case FailedLock:         SW_UNKNOWN
+            case FailedPower:        SW_UNKNOWN
+        end;
+
+    alg bool is_moving    = MovingToReverse or MovingToNormal;
+
+    // True while a route (in either direction) is reserved.
+    // Useful for interlocking rules like "only one route at a time".
+    alg bool route_locked = NormalRouteLocked or MovingToReverse
+                          or ReverseRouteLocked or MovingToNormal;
+
+    // True while the points are mechanically locked in a settled position.
+    // a route may be reserved while the points are still in transit (MovingTo).
+    alg bool point_locked = Normal or NormalRouteLocked
+                          or Reverse or ReverseRouteLocked;
+
+
+    alg bool normal_detected  = Normal or NormalRouteLocked;
+    alg bool reverse_detected = Reverse or ReverseRouteLocked;
+    alg bool is_detected      = normal_detected or reverse_detected;
+    alg bool normal_route_proved  = NormalRouteLocked  and normal_detected  and point_locked;
+    alg bool reverse_route_proved = ReverseRouteLocked and reverse_detected and point_locked;
+
+    alg bool is_failed       = FailedDrive or FailedDetection or FailedLock or FailedPower;
+    alg bool route_available = normal_route_proved or reverse_route_proved;
+
+
+    location Normal:
+        initial;
+        marked;
+        edge c_route_reverse when is_free goto MovingToReverse;
+
+        // Any fault collapses the proof; go straight to the fault state.
+        edge u_drive_failure     goto FailedDrive;
+        edge u_detection_failure goto FailedDetection;
+        edge u_lock_failure      goto FailedLock;
+        edge u_power_failure     goto FailedPower;
+
+    // -----------------------------------------------------------------------
+    // Normal position, route reserved and proved
+    // -----------------------------------------------------------------------
+
+    location NormalRouteLocked: marked;
+        // Releasing the route is only permitted when the points are clear
+        // of traffic  otherwise we would unlock under a train.
+        edge c_release_route when is_free goto Normal;
+
+        edge u_drive_failure     goto FailedDrive;
+        edge u_detection_failure goto FailedDetection;
+        edge u_lock_failure      goto FailedLock;
+        edge u_power_failure     goto FailedPower;
+
+    // -----------------------------------------------------------------------
+    // The route is reserved, but no position proof exists yet.
+    // -----------------------------------------------------------------------
+
+    location MovingToReverse:
+        edge u_switch_motion_complete goto ReverseRouteLocked;
+        edge u_drive_failure     goto FailedDrive;
+        edge u_detection_failure goto FailedDetection;
+        edge u_lock_failure      goto FailedLock;
+        edge u_power_failure     goto FailedPower;
+
+    // -----------------------------------------------------------------------
+    // Reverse position, route reserved and proved
+    // -----------------------------------------------------------------------
+
+    location ReverseRouteLocked:
+        marked;
+        edge c_release_route when is_free goto Reverse;
+        edge u_drive_failure     goto FailedDrive;
+        edge u_detection_failure goto FailedDetection;
+        edge u_lock_failure      goto FailedLock;
+        edge u_power_failure     goto FailedPower;
+
+    // -----------------------------------------------------------------------
+    // Reverse position, no route reserved
+    // -----------------------------------------------------------------------
+
+    location Reverse: marked;
+        // Re-reserve reverse in place.
+        edge c_route_reverse when is_free goto ReverseRouteLocked;
+        // Request normal: reserve the reverse route and start throwing.
+        edge c_route_normal  when is_free goto MovingToNormal;
+
+        edge u_drive_failure     goto FailedDrive;
+        edge u_detection_failure goto FailedDetection;
+        edge u_lock_failure      goto FailedLock;
+        edge u_power_failure     goto FailedPower;
+
+    // -----------------------------------------------------------------------
+    // Transient: travelling from Reverse to Normal
+    // -----------------------------------------------------------------------
+
+    location MovingToNormal:
+        edge u_switch_motion_complete goto NormalRouteLocked;
+
+        edge u_drive_failure     goto FailedDrive;
+        edge u_detection_failure goto FailedDetection;
+        edge u_lock_failure      goto FailedLock;
+        edge u_power_failure     goto FailedPower;
+
+    // -----------------------------------------------------------------------
+    // Failure states
+    //
+    // All four behave identically: nothing works until maintenance, and
+    // maintenance is only permitted when the points are clear of traffic
+    // -----------------------------------------------------------------------
+
+    location FailedDrive:
+        edge u_maintenance_complete when is_free goto Normal;
+
+    location FailedDetection:
+        edge u_maintenance_complete when is_free goto Normal;
+
+    location FailedLock:
+        edge u_maintenance_complete when is_free goto Normal;
+
+    location FailedPower:
+        edge u_maintenance_complete when is_free goto Normal;
+
+end
+
+// ---------------------------------------------------------------------------
+// Station grouping
+// ---------------------------------------------------------------------------
+
+group def StationTrack(Block b; alg bool is_platform):
+    alg bool    is_free          = b.Free;
+    alg bool    is_platform_free = is_platform and b.Free;
+    alg bool    is_occupied      = b.Occupied;
+    alg bool    train_ready      = b.train_ready;
+    alg bool    train_whole      = b.whole;
+    alg TrainId occupant         = b.occupant;
+end
+
+group def Station(Block p1; Block p2):
+    t1: StationTrack(p1, true);
+    t2: StationTrack(p2, true);
+
+    alg bool has_free_platform = t1.is_platform_free or t2.is_platform_free;
+    alg bool both_free         = t1.is_platform_free and t2.is_platform_free;
+    alg bool is_occupied       = t1.is_occupied or t2.is_occupied;
+    alg bool has_ready_train   = t1.train_ready or t2.train_ready;
+end
+
+
+group def StationInterlocking(Turnout sw; Block stem; Block through; Block siding;
+                              DepartureSignal siding_entry):
+
+    requirement siding_entry.c_lock needs sw.reverse_route_proved;
+    requirement sw.c_route_normal  needs sw.is_free;
+    requirement sw.c_route_reverse needs sw.is_free;
+    requirement sw.c_release_route needs sw.is_free;
+    requirement sw.c_release_route needs not through.Occupied;
+    requirement sw.c_release_route needs not siding.Occupied;
 
 end
 
