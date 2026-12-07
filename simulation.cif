@@ -58,6 +58,9 @@ group def Train():
     group brakes:
         uncontrollable u_fault, u_repaired;
     end
+    group drive:
+        controllable c_stop, c_reverse;
+    end
 
     input bool traction_ok, brakes_ok;
 end
@@ -187,3 +190,22 @@ group line:
     //   svgout id "dir-release-btn-bg" attr "fill" value ...
 
 end
+
+// The train and the overhead wire. In line.svg block k is 128 px wide and b1 starts at x = 82.4, so a position (in
+// block lengths) maps to 82.4 + 128 * position. Running down, the drawing is mirrored around the nose.
+func string train_transform(real up_end, down_end; DirectionOfTravel dir):
+    return if dir = DIR_DOWN: fmt("translate(%.2f,122) scale(-1,1)", 82.4 + 128 * down_end)
+           else fmt("translate(%.2f,122)", 82.4 + 128 * up_end) end;
+end
+
+func string wire_color(bool energized):
+    return if energized: "#a06a1a" else "lightgray" end;
+end
+
+svgout id "train"            attr "transform"  value train_transform(train.up_end, train.down_end, train.dir);
+// No power under the train: the pantograph folds down and the sparks stop. They flicker while it runs under power.
+svgout id "train-pantograph" attr "transform"  value if train.powered: "" else "translate(0,-10) scale(1,0.4) translate(0,10)" end;
+svgout id "train-sparks"     attr "visibility" value if train.Running and train.powered and floor(time * 12) mod 2 = 0: "visible" else "hidden" end;
+svgout id "train-headlight"  attr "fill"       value if train.healthy_and_running: "#fff27a" else "#555555" end;
+svgout id "wire-a"           attr "stroke"     value wire_color(line.cat_a.energized);
+svgout id "wire-b"           attr "stroke"     value wire_color(line.cat_b.energized);

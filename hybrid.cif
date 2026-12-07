@@ -1,9 +1,11 @@
-// Simulation only: a train needs some time to run through a block, otherwise it would jump along the whole line at
-// once. Each block keeps its own stopwatch, so a timer only takes part in its own block's two events.
+// Simulation only: the train has a real position along the line and runs at the speed limit of the block its head is
+// in. A block detects the train the moment the head crosses into it (so the signal behind turns red right away) and
+// releases it when the tail has left. Each block's detector only takes part in its own block's events.
 //
-// A train may enter the next block once it has been in its current block for STEP_TIME, and the tail leaves the old
-// block once the head has been in the new block for STEP_TIME. "Settled" neighbours tell which of the two applies.
-const real STEP_TIME = 1.0;
+// Positions are measured in block lengths from the down end: block k covers [k - 1, k].
+const real TRAIN_LENGTH = 0.3;
+const real STOP_GAP = 0.02;     // a train that may not pass the next boundary stops this far in front of it
+const real FULL_SPEED = 1.0;    // block lengths per second at the highest speed limit (14)
 
 enum BlockSide = BS_UP, BS_DOWN;
 enum DirectionOfTravel = DIR_NONE, DIR_UP, DIR_DOWN;
@@ -12,28 +14,101 @@ enum Aspect = GREEN, YELLOW, RED;
 group def Block():
     uncontrollable u_train_entered_from_up, u_train_entered_from_down, u_train_left;
 
-    input DirectionOfTravel locked_direction;
+    input DirectionOfTravel locked_direction, train_dir;
 
-    input bool is_occupied, entry_up_ok, entry_down_ok;
+    input bool is_occupied, entry_up_ok, entry_down_ok, offers_up, offers_down, train_moving, catenary_ok;
+
+    input int[0..14] internal_max_speed;
 end
 
-plant def BlockTimer(Block b; alg bool down_settled, up_settled):
-    // The amount of time that this block has been enterable for (from each direction).
-    cont enterable_from_up_for   = 0.0 der if b.entry_down_ok: 1.0 else 0.0 end;
-    cont enterable_from_down_for = 0.0 der if b.entry_up_ok:   1.0 else 0.0 end;
-    // The amount of time since t;he last train entered this section.
-    cont since_entry = 0.0 der if b.is_occupied: 1.0 else 0.0 end;
-
-    alg bool settled = b.is_occupied and since_entry > STEP_TIME;
-
+// Senses the train crossing this block's boundaries; the plant decides whether the block may detect it.
+plant def BlockDetector(Block b; alg real start, finish; alg real up_end, down_end):
     location:
         initial;
         marked;
-        edge when not b.entry_up_ok   and enterable_from_down_for != 0 do enterable_from_down_for := 0.0;
-        edge when not b.entry_down_ok and enterable_from_up_for   != 0 do enterable_from_up_for   := 0.0;
-        edge b.u_train_entered_from_up   when b.entry_down_ok and up_settled   and enterable_from_up_for   > STEP_TIME do since_entry := 0.0;
-        edge b.u_train_entered_from_down when b.entry_up_ok   and down_settled and enterable_from_down_for > STEP_TIME do since_entry := 0.0;
-        edge b.u_train_left              when down_settled or up_settled;
+        edge b.u_train_entered_from_down when up_end >= start and up_end <= finish;
+        edge b.u_train_entered_from_up   when down_end <= finish and down_end >= start;
+        edge b.u_train_left              when down_end >= finish or up_end <= start;
+end
+
+func DirectionOfTravel any_dir(list[6] DirectionOfTravel dirs):
+    int i = 0;
+    while i < 6:
+        if dirs[i] != DIR_NONE: return dirs[i]; end
+        i := i + 1;
+    end
+    return DIR_NONE;
+end
+
+func bool any_true(list[6] bool values):
+    int i = 0;
+    while i < 6:
+        if values[i]: return true; end
+        i := i + 1;
+    end
+    return false;
+end
+
+// The train itself: where it is and whether it may move. It reads the blocks' state (signals, power, health) but
+// never takes part in their events, so it does not need to know every block's events.
+plant train:
+    alg list[6] bool offers_up      = [line.b1.offers_up,     line.b2.offers_up,     line.b3.offers_up,     line.b4.offers_up,     line.b5.offers_up,     line.b6.offers_up];
+    alg list[6] bool offers_down    = [line.b1.offers_down,   line.b2.offers_down,   line.b3.offers_down,   line.b4.offers_down,   line.b5.offers_down,   line.b6.offers_down];
+    alg list[6] bool entry_up_ok    = [line.b1.entry_up_ok,   line.b2.entry_up_ok,   line.b3.entry_up_ok,   line.b4.entry_up_ok,   line.b5.entry_up_ok,   line.b6.entry_up_ok];
+    alg list[6] bool entry_down_ok  = [line.b1.entry_down_ok, line.b2.entry_down_ok, line.b3.entry_down_ok, line.b4.entry_down_ok, line.b5.entry_down_ok, line.b6.entry_down_ok];
+    alg list[6] bool occupied       = [line.b1.is_occupied,   line.b2.is_occupied,   line.b3.is_occupied,   line.b4.is_occupied,   line.b5.is_occupied,   line.b6.is_occupied];
+    alg list[6] bool catenary_ok    = [line.b1.catenary_ok,   line.b2.catenary_ok,   line.b3.catenary_ok,   line.b4.catenary_ok,   line.b5.catenary_ok,   line.b6.catenary_ok];
+    alg list[6] int[0..14] limit    = [line.b1.internal_max_speed, line.b2.internal_max_speed, line.b3.internal_max_speed,
+                                       line.b4.internal_max_speed, line.b5.internal_max_speed, line.b6.internal_max_speed];
+
+    alg DirectionOfTravel dir = any_dir([line.b1.train_dir, line.b2.train_dir, line.b3.train_dir,
+                                         line.b4.train_dir, line.b5.train_dir, line.b6.train_dir]);
+    alg bool healthy_and_running = any_true([line.b1.train_moving, line.b2.train_moving, line.b3.train_moving,
+                                             line.b4.train_moving, line.b5.train_moving, line.b6.train_moving]);
+
+    // The train starts whole in b1, facing up.
+    cont up_end = 0.9;
+    alg real down_end = up_end - TRAIN_LENGTH;
+    alg real head = if dir = DIR_DOWN: down_end else up_end end;
+
+    // The next block boundary in front of the head, and the block the head is in.
+    disc int[0..6] next_boundary = 1;
+    alg int head_block = if dir = DIR_DOWN: next_boundary + 1 else next_boundary end;
+    alg real to_boundary = if dir = DIR_DOWN: head - next_boundary else next_boundary - head end;
+
+    // Same conditions as the plant uses for detecting the train in the next block (signal, health, power).
+    alg bool may_cross =
+        if dir = DIR_UP and next_boundary < 6:   offers_up[next_boundary - 1] and entry_up_ok[next_boundary]
+        elif dir = DIR_DOWN and next_boundary > 0: offers_down[next_boundary] and entry_down_ok[next_boundary - 1]
+        else false end;
+
+    alg bool powered = catenary_ok[head_block - 1];
+    alg real speed = FULL_SPEED * limit[head_block - 1] / 14;
+
+    // The block ahead has already detected the head: the train is crossing and must not stop halfway.
+    alg bool crossing =
+        if dir = DIR_UP and next_boundary < 6:     occupied[next_boundary]
+        elif dir = DIR_DOWN and next_boundary > 0: occupied[next_boundary - 1]
+        else false end;
+
+    // A faulty or unpowered train stops on the spot; otherwise it runs until it reaches a boundary it may not pass.
+    alg bool go = healthy_and_running and powered and (may_cross or crossing or to_boundary > STOP_GAP);
+
+    location Stopped:
+        initial;
+        marked;
+        equation up_end' = 0.0;
+        edge when go goto Running;
+        // The driver only stops for good once the train has run up to the end of the station track.
+        edge line.t1.drive.c_stop when to_boundary <= STOP_GAP;
+        // Turning round: the head moves to the other end of the train, so the boundary in front changes too.
+        edge line.t1.drive.c_reverse do next_boundary := if dir = DIR_UP: next_boundary - 1 else next_boundary + 1 end;
+
+    location Running:
+        equation up_end' = if dir = DIR_DOWN: -speed else speed end;
+        edge when not go goto Stopped;
+        edge when dir = DIR_UP   and head >= next_boundary do next_boundary := next_boundary + 1;
+        edge when dir = DIR_DOWN and head <= next_boundary do next_boundary := next_boundary - 1;
 end
 
 group def LevelCrossing():
@@ -71,8 +146,8 @@ group line:
 end
 
 // Level crossing timing: lights flash for PRESIGNAL_TIME before the barriers start moving, and the barriers take
-// BARRIER_TIME to come down or go up. Together they stay below STEP_TIME, so a healthy crossing is closed before the
-// train may enter b4 and the train does not have to stop.
+// BARRIER_TIME to come down or go up. Together they are shorter than a train's run through b3 or b5, so a healthy
+// crossing is closed before the train reaches b4 and the train does not have to stop.
 const real PRESIGNAL_TIME = 0.3;
 const real BARRIER_TIME = 0.5;
 
@@ -88,11 +163,11 @@ plant crossing_timer:
         edge line.lc.barriers.u_down, line.lc.barriers.u_up when since >= BARRIER_TIME;
 end
 
-group timers:
-    b1: BlockTimer(line.b1, false,      b2.settled);
-    b2: BlockTimer(line.b2, b1.settled, b3.settled);
-    b3: BlockTimer(line.b3, b2.settled, b4.settled);
-    b4: BlockTimer(line.b4, b3.settled, b5.settled);
-    b5: BlockTimer(line.b5, b4.settled, b6.settled);
-    b6: BlockTimer(line.b6, b5.settled, false);
+group detectors:
+    b1: BlockDetector(line.b1, 0, 1, train.up_end, train.down_end);
+    b2: BlockDetector(line.b2, 1, 2, train.up_end, train.down_end);
+    b3: BlockDetector(line.b3, 2, 3, train.up_end, train.down_end);
+    b4: BlockDetector(line.b4, 3, 4, train.up_end, train.down_end);
+    b5: BlockDetector(line.b5, 4, 5, train.up_end, train.down_end);
+    b6: BlockDetector(line.b6, 5, 6, train.up_end, train.down_end);
 end
