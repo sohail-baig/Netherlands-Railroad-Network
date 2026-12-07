@@ -1,0 +1,23 @@
+svgfile "light.svg";
+
+import "new_controlled_system.cif";
+
+svgout id "green"  attr "fill"   value if signal.green.On:      "lime"   else "lightgray" end;
+svgout id "yellow" attr "fill"   value if signal.yellow.On:     "yellow" else "lightgray" end;
+svgout id "red"    attr "fill"   value if signal.red.On:        "red"    else "lightgray" end;
+svgout id "green"  attr "stroke" value if signal.green.Failed:  "orange" else "black"     end;
+svgout id "yellow" attr "stroke" value if signal.yellow.Failed: "orange" else "black"     end;
+svgout id "red"    attr "stroke" value if signal.red.Failed:    "orange" else "black"     end;
+
+svgout id "wantgreen"  attr "fill" value if signal.control.GreenDesired:  "lime"   else "lightgray" end;
+svgout id "wantyellow" attr "fill" value if signal.control.YellowDesired: "yellow" else "lightgray" end;
+svgout id "wantred"    attr "fill" value if signal.control.RedDesired:    "red"    else "lightgray" end;
+
+
+svgin id "wantgreen"  event signal.control.c_green;
+svgin id "wantyellow" event signal.control.c_yellow;
+svgin id "wantred"    event signal.control.c_red;
+
+svgin id "green"  event if signal.green.Failed:  signal.green.u_repaired  else signal.green.u_failed  end;
+svgin id "yellow" event if signal.yellow.Failed: signal.yellow.u_repaired else signal.yellow.u_failed end;
+svgin id "red"    event if signal.red.Failed:    signal.red.u_repaired    else signal.red.u_failed    end;

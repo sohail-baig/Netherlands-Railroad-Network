@@ -1,0 +1,178 @@
+enum BlockSide = BS_LEFT, BS_RIGHT;
+enum DirectionOfTravel = DIR_NONE, DIR_LEFT, DIR_RIGHT;
+enum Aspect = GREEN, YELLOW, RED;
+enum SwitchPosition = SW_NORMAL, SW_REVERSE, SW_BETWEEN, SW_UNKNOWN;
+enum TrainPosition = POS_NONE, POS_LEFT, POS_MIDDLE, POS_RIGHT;
+
+// The maximum speed
+type Speed = int[0..14];
+
+// Which train is on a block; 0 means no train. Only train 1 exists for now.
+type TrainId = int[0..1];
+
+plant def SignalLamp():
+
+    controllable c_on, c_off;
+    uncontrollable u_failed, u_repaired;
+
+    location Off:
+        initial;
+        marked;
+        edge c_on goto On;
+        edge u_failed goto Failed;
+
+    location On:
+        edge c_off goto Off;
+        edge u_failed goto Failed;
+
+    location Failed:
+        edge u_repaired goto Off;
+
+end
+
+plant def AspectController():
+
+    controllable c_red, c_yellow, c_green;
+
+    location RedDesired:
+        initial;
+        marked;
+        edge c_yellow goto YellowDesired;
+        edge c_green goto GreenDesired;
+
+    location YellowDesired:
+        edge c_red goto RedDesired;
+        edge c_green goto GreenDesired;
+
+    location GreenDesired:
+        edge c_red goto RedDesired;
+        edge c_yellow goto YellowDesired;
+
+end
+
+group def Signal():
+
+    red:     SignalLamp();
+    yellow:  SignalLamp();
+    green:   SignalLamp();
+    control: AspectController();
+
+    // At most one lamp should be on at the same time.
+    requirement invariant red.On    => not yellow.On and not green.On;
+    requirement invariant yellow.On => not red.On    and not green.On;
+    requirement invariant green.On  => not red.On    and not yellow.On;
+
+    alg bool red_should_be_on    = control.RedDesired    or (control.YellowDesired and yellow.Failed) or (control.GreenDesired and green.Failed and yellow.Failed);
+    alg bool yellow_should_be_on = control.YellowDesired or (control.GreenDesired  and green.Failed);
+    alg bool green_should_be_on  = control.GreenDesired;
+
+    // Not using state invariants here (e.g. requirement invariant red.On => red_should_be_on):
+    // that makes it impossible to request a new desired state (because there is no desired state 'off').
+    requirement red.c_on     needs     red_should_be_on;
+    requirement yellow.c_on  needs     yellow_should_be_on;
+    requirement green.c_on   needs     green_should_be_on;
+    requirement red.c_off    needs not red_should_be_on;
+    requirement yellow.c_off needs not yellow_should_be_on;
+    requirement green.c_off  needs not green_should_be_on;
+
+end
+
+// plant def TrackSection(alg TrainId train_avail_left_id, train_avail_right_id):
+//
+//     uncontrollable u_train_entered_from_left, u_train_entered_from_right, u_train_left;
+//
+//     disc TrainId train_id = 0;
+//     // disc TrainPosition train_pos = POS_NONE;
+//
+//     alg bool is_free = train_id = 0;
+//
+//     location:
+//         initial;
+//         marked is_free;
+//         edge u_train_entered_from_left  when train_avail_left_id != 0 do train_id := train_avail_left_id;
+//         edge u_train_entered_from_right when train_avail_left_id != 0 do train_id := train_avail_right_id;
+//         edge u_train_left               when not is_free              do train_id := 0;
+//
+//     // requirement invariant train_id = 0 <=> train_pos = POS_NONE;
+//     requirement u_train_entered_from_left  needs not is_free;
+//     requirement u_train_entered_from_right needs not is_free;
+//
+// end
+
+plant def Train(Line line; alg int initial_section_id):
+
+    controllable c_stop, c_move_left, c_move_right;
+    uncontrollable u_enter_section_to_left, u_enter_section_to_right, u_moved_into_section_fully;
+
+    disc int left_end_section_id  = initial_section_id;
+    disc int right_end_section_id = initial_section_id;
+
+    location Stopped:
+        initial;
+        marked;
+        edge c_move_right goto MovingRight;
+        edge c_move_left  goto MovingLeft;
+
+    location MovingRight:
+        edge c_stop goto Stopped;
+        edge u_enter_section_to_right
+        when line.section_to_right_of[right_end_section_id - 1] != 0
+        do   left_end_section_id  := right_end_section_id,
+             right_end_section_id := line.section_to_right_of[right_end_section_id - 1];
+        edge u_moved_into_section_fully
+        when left_end_section_id != right_end_section_id
+        do   left_end_section_id := right_end_section_id;
+
+    location MovingLeft:
+        edge c_stop goto Stopped;
+        edge u_enter_section_to_left
+        when line.section_to_left_of[left_end_section_id - 1] != 0
+        do   right_end_section_id := left_end_section_id,
+             left_end_section_id  := line.section_to_left_of[left_end_section_id - 1];
+        edge u_moved_into_section_fully
+        when right_end_section_id != left_end_section_id
+        do   right_end_section_id := left_end_section_id;
+
+    requirement u_enter_section_to_right needs line.free[line.section_to_right_of[right_end_section_id - 1]];
+
+end
+
+group def Trains(Line line):
+
+    train1: Train(line, 1);
+
+end
+
+plant def TrackSection(Trains trains; alg int section_id):
+
+    uncontrollable u_train_entered, u_train_left;
+
+    location Free:
+        initial;
+        marked;
+        edge u_train_entered when trains.train1.left_end_section_id = section_id or trains.train1.right_end_section_id = section_id goto Occupied;
+
+    location Occupied:
+        edge u_train_left when trains.train1.left_end_section_id != section_id and trains.train1.right_end_section_id != section_id goto Free;
+
+end
+
+group def Line(alg set int occupied_sections):
+
+    block1: TrackSection(1 in occupied_sections);
+    block2: TrackSection(2 in occupied_sections);
+    block3: TrackSection(3 in occupied_sections);
+    block4: TrackSection(4 in occupied_sections);
+    block5: TrackSection(5 in occupied_sections);
+    block6: TrackSection(6 in occupied_sections);
+
+    alg list int section_to_left_of  = [0, 1, 2, 3, 4, 5];
+    alg list int section_to_right_of = [2, 3, 4, 5, 6, 0];
+    alg list bool free = [block1.Free, block2.Free, block3.Free, block4.Free, block5.Free, block6.Free];
+
+end
+
+signal: Signal();
+
+line: Line({ train.left_end_section_id, train.right_end_section_id } - { 0 });
+train: Train(line, 0);

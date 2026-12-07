@@ -1,0 +1,14 @@
+from "lib:cif" import *;
+
+cifdatasynth(
+    "new_plant.cif",
+    "--forward-reach=yes",
+    "--output=new_controlled_system.cif",
+);
+
+cifsim(
+    "new_sim.cif",
+    "--input-mode=svg",
+    "--stateviz=yes",
+    "--frame-rate=30",
+);
