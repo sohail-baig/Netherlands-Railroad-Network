@@ -8,7 +8,8 @@ cifdatasynth(
 
 cifsim(
     "new_sim.cif",
-    "--input-mode=svg",
+    "--svg=off",
+//     "--input-mode=svg",
     "--stateviz=yes",
-    "--frame-rate=30",
+//     "--frame-rate=30",
 );

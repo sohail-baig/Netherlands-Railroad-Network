@@ -99,13 +99,15 @@ end
 //
 // end
 
-plant def Train(Line line; alg int initial_section_id):
+const int section_count = 12;
+
+plant def Train(Line line; alg int[1..section_count] initial_section_id):
 
     controllable c_stop, c_move_left, c_move_right;
     uncontrollable u_enter_section_to_left, u_enter_section_to_right, u_moved_into_section_fully;
 
-    disc int left_end_section_id  = initial_section_id;
-    disc int right_end_section_id = initial_section_id;
+    disc int[1..section_count] left_end_section_id  = initial_section_id;
+    disc int[1..section_count] right_end_section_id = initial_section_id;
 
     location Stopped:
         initial;
@@ -116,9 +118,8 @@ plant def Train(Line line; alg int initial_section_id):
     location MovingRight:
         edge c_stop goto Stopped;
         edge u_enter_section_to_right
-        when line.section_to_right_of[right_end_section_id - 1] != 0
-        do   left_end_section_id  := right_end_section_id,
-             right_end_section_id := line.section_to_right_of[right_end_section_id - 1];
+        when right_end_section_id = left_end_section_id and line.section_to_right_of(line.turnouts, right_end_section_id) != 0
+        do   right_end_section_id := line.section_to_right_of(line.turnouts, right_end_section_id);
         edge u_moved_into_section_fully
         when left_end_section_id != right_end_section_id
         do   left_end_section_id := right_end_section_id;
@@ -126,53 +127,119 @@ plant def Train(Line line; alg int initial_section_id):
     location MovingLeft:
         edge c_stop goto Stopped;
         edge u_enter_section_to_left
-        when line.section_to_left_of[left_end_section_id - 1] != 0
-        do   right_end_section_id := left_end_section_id,
-             left_end_section_id  := line.section_to_left_of[left_end_section_id - 1];
+        when left_end_section_id = right_end_section_id and line.section_to_left_of(line.turnouts, left_end_section_id) != 0
+        do   left_end_section_id  := line.section_to_left_of(line.turnouts, left_end_section_id);
         edge u_moved_into_section_fully
         when right_end_section_id != left_end_section_id
         do   right_end_section_id := left_end_section_id;
-
-    requirement u_enter_section_to_right needs line.free[line.section_to_right_of[right_end_section_id - 1]];
 
 end
 
 group def Trains(Line line):
 
     train1: Train(line, 1);
+    train2: Train(line, 6);
 
 end
 
-plant def TrackSection(Trains trains; alg int section_id):
+plant def TrackSection(Trains trains; alg int[1..section_count] section_id):
 
     uncontrollable u_train_entered, u_train_left;
 
     location Free:
         initial;
         marked;
-        edge u_train_entered when trains.train1.left_end_section_id = section_id or trains.train1.right_end_section_id = section_id goto Occupied;
+        edge u_train_entered
+        when trains.train1.left_end_section_id = section_id or trains.train1.right_end_section_id = section_id or
+             trains.train2.left_end_section_id = section_id or trains.train2.right_end_section_id = section_id
+        goto Occupied;
 
     location Occupied:
-        edge u_train_left when trains.train1.left_end_section_id != section_id and trains.train1.right_end_section_id != section_id goto Free;
+        edge u_train_left
+        when trains.train1.left_end_section_id != section_id and trains.train1.right_end_section_id != section_id and
+             trains.train2.left_end_section_id != section_id and trains.train2.right_end_section_id != section_id
+        goto Free;
 
 end
 
-group def Line(alg set int occupied_sections):
+enum TurnoutPosition = NORMAL, REVERSE;
 
-    block1: TrackSection(1 in occupied_sections);
-    block2: TrackSection(2 in occupied_sections);
-    block3: TrackSection(3 in occupied_sections);
-    block4: TrackSection(4 in occupied_sections);
-    block5: TrackSection(5 in occupied_sections);
-    block6: TrackSection(6 in occupied_sections);
+plant def Turnout():
 
-    alg list int section_to_left_of  = [0, 1, 2, 3, 4, 5];
-    alg list int section_to_right_of = [2, 3, 4, 5, 6, 0];
-    alg list bool free = [block1.Free, block2.Free, block3.Free, block4.Free, block5.Free, block6.Free];
+    controllable c_reverse, c_normal;
+
+    alg TurnoutPosition pos = switch self:
+        case Normal:  NORMAL
+        case Reverse: REVERSE
+    end;
+
+    location Normal:
+        initial;
+        marked;
+        edge c_reverse goto Reverse;
+
+    location Reverse:
+        edge c_normal goto Normal;
 
 end
 
-signal: Signal();
+group def Line(Trains trains):
 
-line: Line({ train.left_end_section_id, train.right_end_section_id } - { 0 });
-train: Train(line, 0);
+    block1: TrackSection(trains, 1);
+    block2: TrackSection(trains, 2);
+    block3: TrackSection(trains, 3);
+    block4: TrackSection(trains, 4);
+    block5: TrackSection(trains, 5);
+    block6: TrackSection(trains, 6);
+    block7: TrackSection(trains, 7);
+    block8: TrackSection(trains, 8);
+    block9: TrackSection(trains, 9);
+    block10: TrackSection(trains, 10);
+    block11: TrackSection(trains, 11);
+    block12: TrackSection(trains, 12);
+
+    t1: Turnout();
+    t2: Turnout();
+
+    type Turnouts = tuple(TurnoutPosition t1, t2);
+    alg Turnouts turnouts = (t1.pos, t2.pos);
+
+    func int[0..section_count] section_to_right_of(Turnouts turnouts; int[1..section_count] section):
+        return switch section:
+            case 1: 2
+            case 2: switch turnouts[0]: case NORMAL: 3 case REVERSE: 9 end
+            case 3: 4
+            case 4: 5
+            case 5: 6
+            case 6: 7
+            case 7: 8
+            case 8: 0
+            case 9: 10
+            case 10: 11
+            case 11: 12
+            case 12: 7
+        end;
+    end
+    func int[0..section_count] section_to_left_of(Turnouts turnouts; int[1..section_count] section):
+        return switch section:
+            case 1: 0
+            case 2: 1
+            case 3: 2
+            case 4: 3
+            case 5: 4
+            case 6: 5
+            case 7: switch turnouts[1]: case NORMAL: 6 case REVERSE: 12 end
+            case 8: 7
+            case 9: 2
+            case 10: 9
+            case 11: 10
+            case 12: 11
+        end;
+    end
+
+end
+
+// signal: Signal();
+
+line: Line(trains);
+trains: Trains(line);
