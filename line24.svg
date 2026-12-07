@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Generated drawing: 24 blocks, two stations with passing loops (4 switches), one level crossing, pantograph train at T1. -->
+<svg width="1608" height="300" viewBox="0 0 1608 300" version="1.1" xmlns="http://www.w3.org/2000/svg">
+<rect width="1608" height="300" fill="#ffffff"/>
+<text x="34" y="30" style="font-size:16px;font-family:Arial;text-anchor:start">Line with two stations (24 blocks)</text>
+<line id="wire-main" x1="34" y1="83" x2="1574" y2="83" style="stroke:#a06a1a;stroke-width:1.2"/>
+<line id="wire-b9" x1="506" y1="157" x2="612" y2="157" style="stroke:#a06a1a;stroke-width:1.2"/>
+<line id="wire-b17" x1="996" y1="157" x2="1102" y2="157" style="stroke:#a06a1a;stroke-width:1.2"/>
+<rect id="b1-cell" x="34" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="69.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b1</text>
+<rect id="b1-occupied" x="34" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b2-cell" x="104" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="139.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b2</text>
+<rect id="b2-occupied" x="104" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b3-cell" x="174" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="209.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b3</text>
+<rect id="b3-occupied" x="174" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b4-cell" x="244" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="279.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b4</text>
+<rect id="b4-occupied" x="244" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b5-cell" x="314" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="349.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b5</text>
+<rect id="b5-occupied" x="314" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b6-cell" x="384" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="419.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b6</text>
+<rect id="b6-occupied" x="384" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b7-cell" x="454" y="80" width="70" height="148" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="489.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b7</text>
+<rect id="b8-cell" x="524" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="559.0" y="66" style="font-size:12px;font-family:Arial;text-anchor:middle">b8 track 1</text>
+<rect id="b8-occupied" x="524" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b9-cell" x="524" y="154" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="559.0" y="244" style="font-size:12px;font-family:Arial;text-anchor:middle">b9 track 2</text>
+<rect id="b9-occupied" x="524" y="188" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b10-cell" x="594" y="80" width="70" height="148" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="629.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b10</text>
+<rect id="b11-cell" x="664" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="699.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b11</text>
+<rect id="b11-occupied" x="664" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b12-cell" x="734" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="769.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b12</text>
+<rect id="b12-occupied" x="734" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b13-cell" x="804" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="839.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b13</text>
+<rect id="b13-occupied" x="804" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b14-cell" x="874" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="909.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b14</text>
+<rect id="b14-occupied" x="874" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b15-cell" x="944" y="80" width="70" height="148" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="979.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b15</text>
+<rect id="b16-cell" x="1014" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="1049.0" y="66" style="font-size:12px;font-family:Arial;text-anchor:middle">b16 track 1</text>
+<rect id="b16-occupied" x="1014" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b17-cell" x="1014" y="154" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="1049.0" y="244" style="font-size:12px;font-family:Arial;text-anchor:middle">b17 track 2</text>
+<rect id="b17-occupied" x="1014" y="188" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b18-cell" x="1084" y="80" width="70" height="148" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="1119.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b18</text>
+<rect id="b19-cell" x="1154" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="1189.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b19</text>
+<rect id="b19-occupied" x="1154" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b20-cell" x="1224" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="1259.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b20</text>
+<rect id="b20-occupied" x="1224" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b21-cell" x="1294" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="1329.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b21</text>
+<rect id="b21-occupied" x="1294" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b22-cell" x="1364" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="1399.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b22</text>
+<rect id="b22-occupied" x="1364" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b23-cell" x="1434" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="1469.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b23</text>
+<rect id="b23-occupied" x="1434" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="b24-cell" x="1504" y="80" width="70" height="74" style="fill:none;stroke:#000;stroke-width:1.2"/>
+<text x="1539.0" y="66" style="font-size:13px;font-family:Arial;text-anchor:middle">b24</text>
+<rect id="b24-occupied" x="1504" y="114" width="70" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<text x="69.0" y="50" style="font-size:13px;font-family:Arial;text-anchor:middle;font-weight:bold">T1</text>
+<text x="1539.0" y="50" style="font-size:13px;font-family:Arial;text-anchor:middle;font-weight:bold">T2</text>
+<text x="559.0" y="50" style="font-size:13px;font-family:Arial;text-anchor:middle;font-weight:bold">station A</text>
+<text x="1049.0" y="50" style="font-size:13px;font-family:Arial;text-anchor:middle;font-weight:bold">station B</text>
+<rect id="b7-occupied" x="454" y="114" width="24" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="w1-normal" x="478" y="114" width="46" height="6" style="fill:#008dff;stroke:#000;stroke-width:1"/>
+<line x1="478" y1="117" x2="524" y2="191" style="stroke:#000;stroke-width:8"/>
+<line id="w1-reverse" x1="478" y1="117" x2="524" y2="191" style="stroke:#c3c3c3;stroke-width:6"/>
+<circle id="w1" cx="478" cy="117" r="6" style="fill:#ffff00;stroke:#000;stroke-width:1.5"/>
+<text x="464" y="108" style="font-size:11px;font-family:Arial;text-anchor:middle;font-weight:bold">W1</text>
+<rect id="b10-occupied" x="640" y="114" width="24" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="w2-normal" x="594" y="114" width="46" height="6" style="fill:#008dff;stroke:#000;stroke-width:1"/>
+<line x1="640" y1="117" x2="594" y2="191" style="stroke:#000;stroke-width:8"/>
+<line id="w2-reverse" x1="640" y1="117" x2="594" y2="191" style="stroke:#c3c3c3;stroke-width:6"/>
+<circle id="w2" cx="640" cy="117" r="6" style="fill:#ffff00;stroke:#000;stroke-width:1.5"/>
+<text x="626" y="108" style="font-size:11px;font-family:Arial;text-anchor:middle;font-weight:bold">W2</text>
+<rect id="b15-occupied" x="944" y="114" width="24" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="w3-normal" x="968" y="114" width="46" height="6" style="fill:#008dff;stroke:#000;stroke-width:1"/>
+<line x1="968" y1="117" x2="1014" y2="191" style="stroke:#000;stroke-width:8"/>
+<line id="w3-reverse" x1="968" y1="117" x2="1014" y2="191" style="stroke:#c3c3c3;stroke-width:6"/>
+<circle id="w3" cx="968" cy="117" r="6" style="fill:#ffff00;stroke:#000;stroke-width:1.5"/>
+<text x="954" y="108" style="font-size:11px;font-family:Arial;text-anchor:middle;font-weight:bold">W3</text>
+<rect id="b18-occupied" x="1130" y="114" width="24" height="6" style="fill:#fff500;stroke:#000;stroke-width:1"/>
+<rect id="w4-normal" x="1084" y="114" width="46" height="6" style="fill:#008dff;stroke:#000;stroke-width:1"/>
+<line x1="1130" y1="117" x2="1084" y2="191" style="stroke:#000;stroke-width:8"/>
+<line id="w4-reverse" x1="1130" y1="117" x2="1084" y2="191" style="stroke:#c3c3c3;stroke-width:6"/>
+<circle id="w4" cx="1130" cy="117" r="6" style="fill:#ffff00;stroke:#000;stroke-width:1.5"/>
+<text x="1116" y="108" style="font-size:11px;font-family:Arial;text-anchor:middle;font-weight:bold">W4</text>
+<g id="s11"><rect x="104" y="141" width="6" height="2" fill="#000"/><rect x="110" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s11-aspect" cx="119.5" cy="142" r="3" fill="#f00"/></g>
+<text x="126" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s11</text>
+<g id="s12"><rect x="174" y="141" width="6" height="2" fill="#000"/><rect x="180" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s12-aspect" cx="189.5" cy="142" r="3" fill="#f00"/></g>
+<text x="196" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s12</text>
+<g id="s13"><rect x="244" y="141" width="6" height="2" fill="#000"/><rect x="250" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s13-aspect" cx="259.5" cy="142" r="3" fill="#f00"/></g>
+<text x="266" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s13</text>
+<g id="s14"><rect x="314" y="141" width="6" height="2" fill="#000"/><rect x="320" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s14-aspect" cx="329.5" cy="142" r="3" fill="#f00"/></g>
+<text x="336" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s14</text>
+<g id="s15"><rect x="384" y="141" width="6" height="2" fill="#000"/><rect x="390" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s15-aspect" cx="399.5" cy="142" r="3" fill="#f00"/></g>
+<text x="406" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s15</text>
+<g id="s16"><rect x="454" y="141" width="6" height="2" fill="#000"/><rect x="460" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s16-aspect" cx="469.5" cy="142" r="3" fill="#f00"/></g>
+<text x="454" y="157" style="font-size:11px;font-family:Arial;text-anchor:start">s16</text>
+<g id="s110"><rect x="664" y="141" width="6" height="2" fill="#000"/><rect x="670" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s110-aspect" cx="679.5" cy="142" r="3" fill="#f00"/></g>
+<text x="686" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s110</text>
+<g id="s111"><rect x="734" y="141" width="6" height="2" fill="#000"/><rect x="740" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s111-aspect" cx="749.5" cy="142" r="3" fill="#f00"/></g>
+<text x="756" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s111</text>
+<g id="s112"><rect x="804" y="141" width="6" height="2" fill="#000"/><rect x="810" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s112-aspect" cx="819.5" cy="142" r="3" fill="#f00"/></g>
+<text x="826" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s112</text>
+<g id="s113"><rect x="874" y="141" width="6" height="2" fill="#000"/><rect x="880" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s113-aspect" cx="889.5" cy="142" r="3" fill="#f00"/></g>
+<text x="896" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s113</text>
+<g id="s114"><rect x="944" y="141" width="6" height="2" fill="#000"/><rect x="950" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s114-aspect" cx="959.5" cy="142" r="3" fill="#f00"/></g>
+<text x="944" y="157" style="font-size:11px;font-family:Arial;text-anchor:start">s114</text>
+<g id="s118"><rect x="1154" y="141" width="6" height="2" fill="#000"/><rect x="1160" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s118-aspect" cx="1169.5" cy="142" r="3" fill="#f00"/></g>
+<text x="1176" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s118</text>
+<g id="s119"><rect x="1224" y="141" width="6" height="2" fill="#000"/><rect x="1230" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s119-aspect" cx="1239.5" cy="142" r="3" fill="#f00"/></g>
+<text x="1246" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s119</text>
+<g id="s120"><rect x="1294" y="141" width="6" height="2" fill="#000"/><rect x="1300" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s120-aspect" cx="1309.5" cy="142" r="3" fill="#f00"/></g>
+<text x="1316" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s120</text>
+<g id="s121"><rect x="1364" y="141" width="6" height="2" fill="#000"/><rect x="1370" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s121-aspect" cx="1379.5" cy="142" r="3" fill="#f00"/></g>
+<text x="1386" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s121</text>
+<g id="s122"><rect x="1434" y="141" width="6" height="2" fill="#000"/><rect x="1440" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s122-aspect" cx="1449.5" cy="142" r="3" fill="#f00"/></g>
+<text x="1456" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s122</text>
+<g id="s123"><rect x="1504" y="141" width="6" height="2" fill="#000"/><rect x="1510" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s123-aspect" cx="1519.5" cy="142" r="3" fill="#f00"/></g>
+<text x="1526" y="146" style="font-size:11px;font-family:Arial;text-anchor:start">s123</text>
+<g id="s21"><rect x="98" y="91" width="6" height="2" fill="#000"/><rect x="84" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s21-aspect" cx="88.5" cy="92" r="3" fill="#f00"/></g>
+<text x="82" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s21</text>
+<g id="s22"><rect x="168" y="91" width="6" height="2" fill="#000"/><rect x="154" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s22-aspect" cx="158.5" cy="92" r="3" fill="#f00"/></g>
+<text x="152" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s22</text>
+<g id="s23"><rect x="238" y="91" width="6" height="2" fill="#000"/><rect x="224" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s23-aspect" cx="228.5" cy="92" r="3" fill="#f00"/></g>
+<text x="222" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s23</text>
+<g id="s24"><rect x="308" y="91" width="6" height="2" fill="#000"/><rect x="294" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s24-aspect" cx="298.5" cy="92" r="3" fill="#f00"/></g>
+<text x="292" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s24</text>
+<g id="s25"><rect x="378" y="91" width="6" height="2" fill="#000"/><rect x="364" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s25-aspect" cx="368.5" cy="92" r="3" fill="#f00"/></g>
+<text x="362" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s25</text>
+<g id="s26"><rect x="448" y="91" width="6" height="2" fill="#000"/><rect x="434" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s26-aspect" cx="438.5" cy="92" r="3" fill="#f00"/></g>
+<text x="432" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s26</text>
+<g id="s210"><rect x="658" y="91" width="6" height="2" fill="#000"/><rect x="644" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s210-aspect" cx="648.5" cy="92" r="3" fill="#f00"/></g>
+<text x="642" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s210</text>
+<g id="s211"><rect x="728" y="91" width="6" height="2" fill="#000"/><rect x="714" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s211-aspect" cx="718.5" cy="92" r="3" fill="#f00"/></g>
+<text x="712" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s211</text>
+<g id="s212"><rect x="798" y="91" width="6" height="2" fill="#000"/><rect x="784" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s212-aspect" cx="788.5" cy="92" r="3" fill="#f00"/></g>
+<text x="782" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s212</text>
+<g id="s213"><rect x="868" y="91" width="6" height="2" fill="#000"/><rect x="854" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s213-aspect" cx="858.5" cy="92" r="3" fill="#f00"/></g>
+<text x="852" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s213</text>
+<g id="s214"><rect x="938" y="91" width="6" height="2" fill="#000"/><rect x="924" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s214-aspect" cx="928.5" cy="92" r="3" fill="#f00"/></g>
+<text x="922" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s214</text>
+<g id="s218"><rect x="1148" y="91" width="6" height="2" fill="#000"/><rect x="1134" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s218-aspect" cx="1138.5" cy="92" r="3" fill="#f00"/></g>
+<text x="1132" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s218</text>
+<g id="s219"><rect x="1218" y="91" width="6" height="2" fill="#000"/><rect x="1204" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s219-aspect" cx="1208.5" cy="92" r="3" fill="#f00"/></g>
+<text x="1202" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s219</text>
+<g id="s220"><rect x="1288" y="91" width="6" height="2" fill="#000"/><rect x="1274" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s220-aspect" cx="1278.5" cy="92" r="3" fill="#f00"/></g>
+<text x="1272" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s220</text>
+<g id="s221"><rect x="1358" y="91" width="6" height="2" fill="#000"/><rect x="1344" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s221-aspect" cx="1348.5" cy="92" r="3" fill="#f00"/></g>
+<text x="1342" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s221</text>
+<g id="s222"><rect x="1428" y="91" width="6" height="2" fill="#000"/><rect x="1414" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s222-aspect" cx="1418.5" cy="92" r="3" fill="#f00"/></g>
+<text x="1412" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s222</text>
+<g id="s223"><rect x="1498" y="91" width="6" height="2" fill="#000"/><rect x="1484" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s223-aspect" cx="1488.5" cy="92" r="3" fill="#f00"/></g>
+<text x="1482" y="96" style="font-size:11px;font-family:Arial;text-anchor:end">s223</text>
+<g id="s18"><rect x="573" y="141" width="6" height="2" fill="#000"/><rect x="579" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s18-aspect" cx="588.5" cy="142" r="3" fill="#f00"/></g>
+<text x="571" y="146" style="font-size:11px;font-family:Arial;text-anchor:end">s18</text>
+<g id="s28"><rect x="539" y="91" width="6" height="2" fill="#000"/><rect x="525" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s28-aspect" cx="529.5" cy="92" r="3" fill="#f00"/></g>
+<text x="547" y="96" style="font-size:11px;font-family:Arial;text-anchor:start">s28</text>
+<g id="s19"><rect x="573" y="215" width="6" height="2" fill="#000"/><rect x="579" y="212" width="14" height="8" rx="4" fill="#000"/><circle id="s19-aspect" cx="588.5" cy="216" r="3" fill="#f00"/></g>
+<text x="571" y="220" style="font-size:11px;font-family:Arial;text-anchor:end">s19</text>
+<g id="s29"><rect x="539" y="165" width="6" height="2" fill="#000"/><rect x="525" y="162" width="14" height="8" rx="4" fill="#000"/><circle id="s29-aspect" cx="529.5" cy="166" r="3" fill="#f00"/></g>
+<text x="547" y="170" style="font-size:11px;font-family:Arial;text-anchor:start">s29</text>
+<g id="s116"><rect x="1063" y="141" width="6" height="2" fill="#000"/><rect x="1069" y="138" width="14" height="8" rx="4" fill="#000"/><circle id="s116-aspect" cx="1078.5" cy="142" r="3" fill="#f00"/></g>
+<text x="1061" y="146" style="font-size:11px;font-family:Arial;text-anchor:end">s116</text>
+<g id="s216"><rect x="1029" y="91" width="6" height="2" fill="#000"/><rect x="1015" y="88" width="14" height="8" rx="4" fill="#000"/><circle id="s216-aspect" cx="1019.5" cy="92" r="3" fill="#f00"/></g>
+<text x="1037" y="96" style="font-size:11px;font-family:Arial;text-anchor:start">s216</text>
+<g id="s117"><rect x="1063" y="215" width="6" height="2" fill="#000"/><rect x="1069" y="212" width="14" height="8" rx="4" fill="#000"/><circle id="s117-aspect" cx="1078.5" cy="216" r="3" fill="#f00"/></g>
+<text x="1061" y="220" style="font-size:11px;font-family:Arial;text-anchor:end">s117</text>
+<g id="s217"><rect x="1029" y="165" width="6" height="2" fill="#000"/><rect x="1015" y="162" width="14" height="8" rx="4" fill="#000"/><circle id="s217-aspect" cx="1019.5" cy="166" r="3" fill="#f00"/></g>
+<text x="1037" y="170" style="font-size:11px;font-family:Arial;text-anchor:start">s217</text>
+<polygon id="lc-road" points="767.0,106 778.0,106 772.0,128 761.0,128" style="fill:darkgray;fill-opacity:0.9;stroke:#000;stroke-width:1"/>
+<g id="lc-cross-mark" style="stroke:#d40000;stroke-width:2.5;stroke-linecap:round"><line x1="780.0" y1="52" x2="790.0" y2="62"/><line x1="790.0" y1="52" x2="780.0" y2="62"/></g>
+<g id="train" transform="translate(101,113)">
+  <g id="train-pantograph" style="stroke:#2c2c2a;stroke-width:1.2;fill:none">
+    <line x1="-16" y1="-10" x2="-11" y2="-17"/><line x1="-11" y1="-17" x2="-17" y2="-28"/>
+    <rect x="-22" y="-30" width="10" height="2" style="fill:#2c2c2a;stroke:none"/>
+  </g>
+  <g id="train-sparks" style="stroke-width:1;display:none"><line x1="-17" y1="-30" x2="-21" y2="-35" stroke="#ef9f27"/><line x1="-17" y1="-30" x2="-13" y2="-36" stroke="#85b7eb"/></g>
+  <rect x="-51" y="-9" width="16" height="8" rx="1.5" style="fill:#ef9f27;stroke:#854f0b;stroke-width:0.6"/>
+  <rect x="-34" y="-9" width="16" height="8" rx="1.5" style="fill:#ef9f27;stroke:#854f0b;stroke-width:0.6"/>
+  <rect x="-48" y="-7" width="3" height="2.5" fill="#faeeda"/><rect x="-42" y="-7" width="3" height="2.5" fill="#faeeda"/>
+  <rect x="-31" y="-7" width="3" height="2.5" fill="#faeeda"/><rect x="-25" y="-7" width="3" height="2.5" fill="#faeeda"/>
+  <path d="M-17 -10 L-3 -10 Q1 -9 2 -5 L2 -1 L-17 -1 Z" style="fill:#185fa5"/>
+  <path d="M-4 -9 Q0 -8 1 -5 L-4 -5 Z" fill="#b5d4f4"/>
+  <circle id="train-headlight" cx="1.2" cy="-3" r="1.1" fill="#fff6c8"/>
+  <g fill="#444441"><circle cx="-47" cy="0" r="1.7"/><circle cx="-39" cy="0" r="1.7"/><circle cx="-30" cy="0" r="1.7"/>
+    <circle cx="-22" cy="0" r="1.7"/><circle cx="-13" cy="0" r="1.7"/><circle cx="-4" cy="0" r="1.7"/></g>
+</g>
+</svg>
