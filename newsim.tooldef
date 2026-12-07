@@ -2,7 +2,7 @@ from "lib:cif" import *;
 
 cifdatasynth(
     "new_plant.cif",
-    "--forward-reach=yes",
+//     "--forward-reach=yes",
     "--output=new_controlled_system.cif",
 );
 
