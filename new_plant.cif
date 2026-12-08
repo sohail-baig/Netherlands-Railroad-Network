@@ -1,14 +1,13 @@
 enum BlockSide = BS_LEFT, BS_RIGHT;
 enum DirectionOfTravel = DIR_NONE, DIR_LEFT, DIR_RIGHT;
 enum Aspect = GREEN, YELLOW, RED;
-enum SwitchPosition = SW_NORMAL, SW_REVERSE, SW_BETWEEN, SW_UNKNOWN;
 enum TrainPosition = POS_NONE, POS_LEFT, POS_MIDDLE, POS_RIGHT;
 
 // The maximum speed
 type Speed = int[0..14];
 
-// Which train is on a block; 0 means no train. Only train 1 exists for now.
-type TrainId = int[0..1];
+// Which train is on a block; 0 means no train.
+type TrainId = int[0..2];
 
 plant def SignalLamp():
 
@@ -41,10 +40,12 @@ plant def AspectController():
         edge c_green goto GreenDesired;
 
     location YellowDesired:
+        marked;
         edge c_red goto RedDesired;
         edge c_green goto GreenDesired;
 
     location GreenDesired:
+        marked;
         edge c_red goto RedDesired;
         edge c_yellow goto YellowDesired;
 
@@ -106,185 +107,210 @@ end
 //
 // end
 
-plant def Train(alg int[1..section_count] initial_section_id):
+type TrainPositionInfo = tuple(bool wholly_there; DirectionOfTravel dir);
 
-    controllable c_stop, c_move_left, c_move_right, c_enter_section_to_left, c_enter_section_to_right;
-    uncontrollable u_moved_into_section_fully;
+plant def TrackSection(alg trains.DirectionOfTravels train_dirs;
+                       alg TrainId initial_train_id, train_on_left_id, train_on_right_id;
+                       alg bool left_offers_train, right_offers_train):
 
-    disc int[1..section_count] left_end_section_id  = initial_section_id;
-    disc int[1..section_count] right_end_section_id = initial_section_id;
+    uncontrollable u_train_entered_from_left, u_train_entered_from_right, u_train_left;
 
-    location Stopped:
-        initial;
-        marked;
-        edge c_move_right goto MovingRight;
-        edge c_move_left  goto MovingLeft;
-
-    location MovingRight:
-        edge c_stop goto Stopped;
-        edge c_enter_section_to_right
-        when right_end_section_id = left_end_section_id and line.section_to_right_of(line.turnouts, right_end_section_id) != 0
-        do   right_end_section_id := line.section_to_right_of(line.turnouts, right_end_section_id);
-        edge u_moved_into_section_fully
-        when left_end_section_id != right_end_section_id
-        do   left_end_section_id := right_end_section_id;
-
-    location MovingLeft:
-        edge c_stop goto Stopped;
-        edge c_enter_section_to_left
-        when left_end_section_id = right_end_section_id and line.section_to_left_of(line.turnouts, left_end_section_id) != 0
-        do   left_end_section_id  := line.section_to_left_of(line.turnouts, left_end_section_id);
-        edge u_moved_into_section_fully
-        when right_end_section_id != left_end_section_id
-        do   right_end_section_id := left_end_section_id;
-
-end
-
-group trains:
-
-    train1: Train(1);
-    train2: Train(6);
-
-end
-
-plant def TrackSection(alg int[1..section_count] section_id):
-
-    uncontrollable u_train_entered, u_train_left;
+    disc TrainId train_here = initial_train_id;
+    alg bool train_wholly_here = train_here != 0 and train_on_left_id != train_here and train_on_right_id != train_here;
+    alg DirectionOfTravel train_dir = if train_here = 1: train_dirs[t1] else train_dirs[t2] end;
+    alg bool offers_train_to_right = train_wholly_here and train_dir = DIR_RIGHT;
+    alg bool offers_train_to_left  = train_wholly_here and train_dir = DIR_LEFT;
 
     location Free:
-        initial;
+        initial train_here = 0;
         marked;
-        edge u_train_entered
-        when trains.train1.left_end_section_id = section_id or trains.train1.right_end_section_id = section_id or
-             trains.train2.left_end_section_id = section_id or trains.train2.right_end_section_id = section_id
-        goto Occupied;
+
+        edge u_train_entered_from_left  when left_offers_train  do train_here := train_on_left_id  goto Occupied;
+        edge u_train_entered_from_right when right_offers_train do train_here := train_on_right_id goto Occupied;
 
     location Occupied:
-        edge u_train_left
-        when trains.train1.left_end_section_id != section_id and trains.train1.right_end_section_id != section_id and
-             trains.train2.left_end_section_id != section_id and trains.train2.right_end_section_id != section_id
-        goto Free;
+        initial train_here != 0;
+        marked;
+
+        edge u_train_left when train_on_right_id = train_here and train_dir = DIR_RIGHT do train_here := 0 goto Free;
+        edge u_train_left when train_on_left_id  = train_here and train_dir = DIR_LEFT  do train_here := 0 goto Free;
+
+    // Should be implied by the plant.
+    requirement invariant Free <=> train_here = 0;
 
 end
 
-enum TurnoutPosition = NORMAL, REVERSE;
+enum TurnoutPosition = NORMAL, REVERSE, MOVING;
 
 plant def Turnout():
 
-    controllable c_reverse, c_normal;
+    controllable c_start_moving, c_reverse, c_normal;
 
     alg TurnoutPosition pos = switch self:
         case Normal:  NORMAL
         case Reverse: REVERSE
+        case Moving:  MOVING
     end;
 
     location Normal:
         initial;
         marked;
-        edge c_reverse goto Reverse;
+        edge c_start_moving goto Moving;
 
     location Reverse:
-        edge c_normal goto Normal;
+        marked;
+        edge c_start_moving goto Moving;
+
+    location Moving:
+        edge c_reverse goto Reverse;
+        edge c_normal  goto Normal;
 
 end
 
 const int section_count = 10;
 
+plant def Train():
+
+    controllable c_move_to_left, c_move_to_right, c_stop;
+
+    alg DirectionOfTravel dir = switch self:
+        case Stopped: DIR_NONE
+        case MovingToLeft: DIR_LEFT
+        case MovingToRight: DIR_RIGHT
+    end;
+
+    location Stopped:
+        initial;
+        marked;
+        edge c_move_to_left  goto MovingToLeft;
+        edge c_move_to_right goto MovingToRight;
+
+    location MovingToLeft:
+        edge c_stop goto Stopped;
+
+    location MovingToRight:
+        edge c_stop goto Stopped;
+
+end
+
+group trains:
+
+    t1: Train();
+    t2: Train();
+
+    type DirectionOfTravels = tuple(DirectionOfTravel t1, t2);
+    alg DirectionOfTravels dirs = (t1.dir, t2.dir);
+
+end
+
 group line:
 
-    block1:  TrackSection(1);
-    block2:  TrackSection(2);
-    block3:  TrackSection(3);
-    block4:  TrackSection(4);
-    block5:  TrackSection(5);
-    block6:  TrackSection(6);
-    block7:  TrackSection(7);
-    block8:  TrackSection(8);
-    block9:  TrackSection(9);
-    block10: TrackSection(10);
+
+
+    block1:  TrackSection(trains.dirs, 0, 0, if t1.pos = NORMAL: block2.train_here else 0 end, false, if t1.pos = NORMAL: block2.offers_train_to_left else false end);
+    block2:  TrackSection(trains.dirs, 0, switch t1.pos: case NORMAL: block1.train_here case REVERSE: block9.train_here else 0 end, block3.train_here, switch t1.pos: case NORMAL: block1.offers_train_to_right case REVERSE: block9.offers_train_to_right else false end, block3.offers_train_to_left);
+    block3:  TrackSection(trains.dirs, 0, if t1.pos = MOVING: 0 else block2.train_here end, block4.train_here, if t1.pos = MOVING: false else block2.offers_train_to_right end, block4.offers_train_to_left);
+    block4:  TrackSection(trains.dirs, 0, block3.train_here, block5.train_here, block3.offers_train_to_right, block5.offers_train_to_left);
+    block5:  TrackSection(trains.dirs, 0, block4.train_here, block6.train_here, block4.offers_train_to_right, block6.offers_train_to_left);
+    block6:  TrackSection(trains.dirs, 0, block5.train_here, if t2.pos = MOVING: 0 else block7.train_here end, block5.offers_train_to_right, if t2.pos = MOVING: false else block7.offers_train_to_left end);
+    block7:  TrackSection(trains.dirs, 0, block6.train_here, switch t2.pos: case NORMAL: block8.train_here case REVERSE: block10.train_here else 0 end, block6.offers_train_to_right, switch t2.pos: case NORMAL: block8.offers_train_to_left case REVERSE: block10.offers_train_to_left else false end);
+    block8:  TrackSection(trains.dirs, 0, if t2.pos = NORMAL: block7.train_here else 0 end, 0, if t2.pos = NORMAL: block7.offers_train_to_right else false end, false);
+    block9:  TrackSection(trains.dirs, 0, 0, if t1.pos = REVERSE: block2.train_here else 0 end, false, if t1.pos = REVERSE: block2.offers_train_to_left else false end);
+    block10: TrackSection(trains.dirs, 0, if t2.pos = REVERSE: block7.train_here else 0 end, 0, if t2.pos = REVERSE: block7.offers_train_to_right else false end, false);
+
+//     block1: TrackSection(0, 0, block2.train_here, false, block2.offers_train_to_left);
+//     block2: TrackSection(0, block1.train_here, block3.train_here, block1.offers_train_to_right, block3.offers_train_to_left);
+//     block3: TrackSection(0, block2.train_here, block4.train_here, block2.offers_train_to_right, block4.offers_train_to_left);
+//     block4: TrackSection(0, block3.train_here, block5.train_here, block3.offers_train_to_right, block5.offers_train_to_left);
+//     block5: TrackSection(0, block4.train_here, block6.train_here, block4.offers_train_to_right, block6.offers_train_to_left);
+//     block6: TrackSection(0, block5.train_here, block7.train_here, block5.offers_train_to_right, block7.offers_train_to_left);
+//     block7: TrackSection(0, block6.train_here, block8.train_here, block6.offers_train_to_right, block8.offers_train_to_left);
+//     block8: TrackSection(0, block7.train_here, block9.train_here, block7.offers_train_to_right, block9.offers_train_to_left);
+//     block9: TrackSection(0, block8.train_here, block10.train_here, block8.offers_train_to_right, block10.offers_train_to_left);
+//     block10: TrackSection(0, block9.train_here, 0, block9.offers_train_to_right, false);
 
     t1: Turnout();
     t2: Turnout();
 
-    type Turnouts = tuple(TurnoutPosition t1, t2);
-    alg Turnouts turnouts = (t1.pos, t2.pos);
-
-    type Aspects = tuple(Aspect s012, s021, s022, s023, s031, s032, s041, s042, s051, s052, s061, s062, s071, s072, s074, s081, s092, s101);
-    alg Aspects aspects = (signal012.visible_aspect,  //  0
-                           signal021.visible_aspect,  //  1
-                           signal022.visible_aspect,  //  2
-                           signal023.visible_aspect,  //  3
-                           signal031.visible_aspect,  //  4
-                           signal032.visible_aspect,  //  5
-                           signal041.visible_aspect,  //  6
-                           signal042.visible_aspect,  //  7
-                           signal051.visible_aspect,  //  8
-                           signal052.visible_aspect,  //  9
-                           signal061.visible_aspect,  // 10
-                           signal062.visible_aspect,  // 11
-                           signal071.visible_aspect,  // 12
-                           signal072.visible_aspect,  // 13
-                           signal074.visible_aspect,  // 14
-                           signal081.visible_aspect,  // 15
-                           signal092.visible_aspect,  // 16
-                           signal101.visible_aspect); // 17
-
-    func int[0..section_count] section_to_right_of(Turnouts turnouts; int[1..section_count] section):
-        return switch section:
-            case 1:  2
-            case 2:  3
-            case 3:  4
-            case 4:  5
-            case 5:  6
-            case 6:  7
-            case 7:  switch turnouts[1]: case NORMAL: 8 case REVERSE: 10 end
-            case 8:  0
-            case 9:  2
-            case 10: 0
-        end;
-    end
-    func int[0..section_count] section_to_left_of(Turnouts turnouts; int[1..section_count] section):
-        return switch section:
-            case 1:  0
-            case 2:  switch turnouts[0]: case NORMAL: 1 case REVERSE: 9 end
-            case 3:  2
-            case 4:  3
-            case 5:  4
-            case 6:  5
-            case 7:  6
-            case 8:  7
-            case 9:  0
-            case 10: 7
-        end;
-    end
-    func Aspect signal_on_right_of(Turnouts turnouts; Aspects aspects; int[1..section_count] section):
-        return switch section:
-            case 1:  aspects[1]
-            case 2:  aspects[4]
-            case 3:  aspects[6]
-            case 4:  aspects[8]
-            case 5:  aspects[10]
-            case 6:  aspects[12]
-            case 7:  switch turnouts[1]: case NORMAL: aspects[15] case REVERSE: aspects[17] end
-            case 8:  RED
-            case 9:  aspects[3]
-            case 10: RED
-        end;
-    end
-    func Aspect signal_on_left_of(Turnouts turnouts; Aspects aspects; int[1..section_count] section):
-        return switch section:
-            case 1:  RED
-            case 2:  switch turnouts[0]: case NORMAL: aspects[0] case REVERSE: aspects[16] end
-            case 3:  aspects[2]
-            case 4:  aspects[5]
-            case 5:  aspects[7]
-            case 6:  aspects[9]
-            case 7:  aspects[11]
-            case 8:  aspects[13]
-            case 9:  RED
-            case 10: aspects[14]
-        end;
-    end
+//     type Turnouts = tuple(TurnoutPosition t1, t2);
+//     alg Turnouts turnouts = (t1.pos, t2.pos);
+//
+//     type Aspects = tuple(Aspect s012, s021, s022, s023, s031, s032, s041, s042, s051, s052, s061, s062, s071, s072, s074, s081, s092, s101);
+//     alg Aspects aspects = (signal012.visible_aspect,  //  0
+//                            signal021.visible_aspect,  //  1
+//                            signal022.visible_aspect,  //  2
+//                            signal023.visible_aspect,  //  3
+//                            signal031.visible_aspect,  //  4
+//                            signal032.visible_aspect,  //  5
+//                            signal041.visible_aspect,  //  6
+//                            signal042.visible_aspect,  //  7
+//                            signal051.visible_aspect,  //  8
+//                            signal052.visible_aspect,  //  9
+//                            signal061.visible_aspect,  // 10
+//                            signal062.visible_aspect,  // 11
+//                            signal071.visible_aspect,  // 12
+//                            signal072.visible_aspect,  // 13
+//                            signal074.visible_aspect,  // 14
+//                            signal081.visible_aspect,  // 15
+//                            signal092.visible_aspect,  // 16
+//                            signal101.visible_aspect); // 17
+//
+//     func int[0..section_count] section_to_right_of(Turnouts turnouts; int[1..section_count] section):
+//         return switch section:
+//             case 1:  2
+//             case 2:  3
+//             case 3:  4
+//             case 4:  5
+//             case 5:  6
+//             case 6:  7
+//             case 7:  switch turnouts[1]: case NORMAL: 8 case REVERSE: 10 end
+//             case 8:  0
+//             case 9:  2
+//             case 10: 0
+//         end;
+//     end
+//     func int[0..section_count] section_to_left_of(Turnouts turnouts; int[1..section_count] section):
+//         return switch section:
+//             case 1:  0
+//             case 2:  switch turnouts[0]: case NORMAL: 1 case REVERSE: 9 end
+//             case 3:  2
+//             case 4:  3
+//             case 5:  4
+//             case 6:  5
+//             case 7:  6
+//             case 8:  7
+//             case 9:  0
+//             case 10: 7
+//         end;
+//     end
+//     func Aspect signal_on_right_of(Turnouts turnouts; Aspects aspects; int[1..section_count] section):
+//         return switch section:
+//             case 1:  aspects[1]
+//             case 2:  aspects[4]
+//             case 3:  aspects[6]
+//             case 4:  aspects[8]
+//             case 5:  aspects[10]
+//             case 6:  aspects[12]
+//             case 7:  switch turnouts[1]: case NORMAL: aspects[15] case REVERSE: aspects[17] end
+//             case 8:  RED
+//             case 9:  aspects[3]
+//             case 10: RED
+//         end;
+//     end
+//     func Aspect signal_on_left_of(Turnouts turnouts; Aspects aspects; int[1..section_count] section):
+//         return switch section:
+//             case 1:  RED
+//             case 2:  switch turnouts[0]: case NORMAL: aspects[0] case REVERSE: aspects[16] end
+//             case 3:  aspects[2]
+//             case 4:  aspects[5]
+//             case 5:  aspects[7]
+//             case 6:  aspects[9]
+//             case 7:  aspects[11]
+//             case 8:  aspects[13]
+//             case 9:  RED
+//             case 10: aspects[14]
+//         end;
+//     end
 
 end
 
@@ -295,9 +321,13 @@ group def AutoSignal(TrackSection sect; alg Aspect next_desired; alg bool enable
     alg Aspect visible_aspect = phys.visible_aspect;
     alg Aspect desired_aspect = phys.desired_aspect;
 
-    requirement phys.control.c_red    needs sect.Occupied or not enabled;
-    requirement phys.control.c_yellow needs sect.Free and next_desired  = RED and enabled;
-    requirement phys.control.c_green  needs sect.Free and next_desired != RED and enabled;
+    requirement sect.Free and enabled disables phys.control.c_red;
+    requirement phys.control.c_yellow needs sect.Free;
+    requirement phys.control.c_green  needs sect.Free;
+    requirement phys.control.c_yellow needs enabled;
+    requirement phys.control.c_green  needs enabled;
+    requirement phys.control.c_yellow needs next_desired  = RED;
+    requirement phys.control.c_green  needs next_desired != RED;
 
 end
 
@@ -312,9 +342,11 @@ plant def DirectionLocker():
         edge c_lock_going_to_right goto LockedGoingToRight;
 
     location LockedGoingToLeft:
+        marked;
         edge c_release goto Released;
 
     location LockedGoingToRight:
+        marked;
         edge c_release goto Released;
 
 end
@@ -332,15 +364,19 @@ plant def TurnoutLocker():
         edge c_lock_reverse_to_straight goto LockedReverseToStraight;
 
     location LockedStraightToNormal:
+        marked;
         edge c_release goto Released;
 
     location LockedNormalToStraight:
+        marked;
         edge c_release goto Released;
 
     location LockedStraightToReverse:
+        marked;
         edge c_release goto Released;
 
     location LockedReverseToStraight:
+        marked;
         edge c_release goto Released;
 
 end
@@ -349,13 +385,14 @@ group def TurnoutController(Turnout phys; TrackSection sec):
 
     locker: TurnoutLocker();
 
-    requirement {locker.c_lock_straight_to_normal, locker.c_lock_normal_to_straight, locker.c_lock_straight_to_reverse, locker.c_lock_reverse_to_straight, locker.c_release}
-    needs sec.Free;
+    requirement locker.c_release needs sec.Free;
 
-    requirement {phys.c_reverse, phys.c_normal} needs locker.Released;
+    requirement invariant phys.Moving => locker.Released;
 
-    requirement {locker.c_lock_straight_to_normal,  locker.c_lock_normal_to_straight } needs phys.Normal;
-    requirement {locker.c_lock_straight_to_reverse, locker.c_lock_reverse_to_straight} needs phys.Reverse;
+    requirement locker.LockedStraightToNormal => phys.Normal;
+    requirement locker.LockedNormalToStraight => phys.Normal;
+    requirement locker.LockedStraightToReverse => phys.Reverse;
+    requirement locker.LockedReverseToStraight => phys.Reverse;
 
 end
 
@@ -370,37 +407,36 @@ signal022: AutoSignal(line.block2, switch t1_control.locker:
 end, t1_control.locker.LockedStraightToNormal or t1_control.locker.LockedStraightToReverse);
 signal023: AutoSignal(line.block2, signal031.desired_aspect, t1_control.locker.LockedReverseToStraight and lock_block_3_thru_6.LockedGoingToRight);
 
-signal071: AutoSignal(line.block7, switch t2_control.locker:
-    case LockedStraightToNormal:  signal081.desired_aspect
-    case LockedStraightToReverse: signal101.desired_aspect
-    else RED
-end, t2_control.locker.LockedStraightToNormal or t2_control.locker.LockedStraightToReverse);
-signal072: AutoSignal(line.block7, signal101.desired_aspect, t2_control.locker.LockedNormalToStraight  and lock_block_3_thru_6.LockedGoingToLeft);
-signal074: AutoSignal(line.block7, signal062.desired_aspect, t2_control.locker.LockedReverseToStraight and lock_block_3_thru_6.LockedGoingToLeft);
+// signal071: AutoSignal(line.block7, switch t2_control.locker:
+//     case LockedStraightToNormal:  signal081.desired_aspect
+//     case LockedStraightToReverse: signal101.desired_aspect
+//     else RED
+// end, t2_control.locker.LockedStraightToNormal or t2_control.locker.LockedStraightToReverse);
+// signal072: AutoSignal(line.block7, signal101.desired_aspect, t2_control.locker.LockedNormalToStraight  and lock_block_3_thru_6.LockedGoingToLeft);
+// signal074: AutoSignal(line.block7, signal062.desired_aspect, t2_control.locker.LockedReverseToStraight and lock_block_3_thru_6.LockedGoingToLeft);
 
 lock_block_3_thru_6: DirectionLocker();
 
-requirement lock_block_3_thru_6.c_release needs line.block2.Free and line.block3.Free and line.block4.Free and line.block5.Free and line.block6.Free and line.block7.Free;
-
 signal012: AutoSignal(line.block1,  RED, true);
 signal092: AutoSignal(line.block9,  RED, true);
-signal081: AutoSignal(line.block8,  RED, true);
-signal101: AutoSignal(line.block10, RED, true);
+// signal081: AutoSignal(line.block8,  RED, true);
+// signal101: AutoSignal(line.block10, RED, true);
+//
+// signal031: AutoSignal(line.block3, signal041.desired_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
+signal031: AutoSignal(line.block3, RED, true);
+// signal041: AutoSignal(line.block4, signal051.desired_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
+// signal051: AutoSignal(line.block5, signal061.desired_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
+// signal061: AutoSignal(line.block6, signal071.desired_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
+//
+// signal032: AutoSignal(line.block3, signal022.desired_aspect, not lock_block_3_thru_6.LockedGoingToRight);
+// signal042: AutoSignal(line.block4, signal032.desired_aspect, not lock_block_3_thru_6.LockedGoingToRight);
+// signal052: AutoSignal(line.block5, signal042.desired_aspect, not lock_block_3_thru_6.LockedGoingToRight);
+// signal062: AutoSignal(line.block6, signal052.desired_aspect, not lock_block_3_thru_6.LockedGoingToRight);
 
-signal031: AutoSignal(line.block3, signal041.desired_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
-signal041: AutoSignal(line.block4, signal051.desired_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
-signal051: AutoSignal(line.block5, signal061.desired_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
-signal061: AutoSignal(line.block6, signal071.desired_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
-
-signal032: AutoSignal(line.block3, signal022.desired_aspect, not lock_block_3_thru_6.LockedGoingToRight);
-signal042: AutoSignal(line.block4, signal032.desired_aspect, not lock_block_3_thru_6.LockedGoingToRight);
-signal052: AutoSignal(line.block5, signal042.desired_aspect, not lock_block_3_thru_6.LockedGoingToRight);
-signal062: AutoSignal(line.block6, signal052.desired_aspect, not lock_block_3_thru_6.LockedGoingToRight);
-
-requirement trains.train1.c_enter_section_to_right needs line.signal_on_right_of(line.turnouts, line.aspects, trains.train1.right_end_section_id) != RED;
-requirement trains.train1.c_enter_section_to_left  needs line.signal_on_left_of(line.turnouts,  line.aspects, trains.train1.left_end_section_id)  != RED;
+// requirement trains.train1.c_enter_section_to_right needs line.signal_on_right_of(line.turnouts, line.aspects, trains.train1.right_end_section_id) != RED;
+// requirement trains.train1.c_enter_section_to_left  needs line.signal_on_left_of(line.turnouts,  line.aspects, trains.train1.left_end_section_id)  != RED;
 // requirement trains.train2.c_enter_section_to_right needs line.signal_on_right_of(line.turnouts, line.aspects, trains.train2.right_end_section_id) != RED;
 // requirement trains.train2.c_enter_section_to_left  needs line.signal_on_left_of(line.turnouts,  line.aspects, trains.train2.left_end_section_id)  != RED;
 
-requirement {lock_block_3_thru_6.c_lock_going_to_left, lock_block_3_thru_6.c_lock_going_to_right, lock_block_3_thru_6.c_release}
-needs line.block3.Free and line.block4.Free and line.block5.Free and line.block6.Free;
+// requirement {lock_block_3_thru_6.c_lock_going_to_left, lock_block_3_thru_6.c_lock_going_to_right, lock_block_3_thru_6.c_release}
+// needs line.block2.Free and line.block3.Free and line.block4.Free and line.block5.Free and line.block6.Free and line.block7.Free;
