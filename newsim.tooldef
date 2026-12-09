@@ -2,6 +2,7 @@ from "lib:cif" import *;
 
 cifdatasynth(
     "new_plant.cif",
+    "--exploration-strategy=chaining-workset",
 //     "--forward-reach=yes",
     "--output=new_controlled_system.cif",
 );
