@@ -1,0 +1,341 @@
+enum DirectionOfTravel = DIR_NONE, DIR_LEFT, DIR_RIGHT;
+enum Aspect = GREEN, YELLOW, RED;
+
+// Which train is on a block; 0 means no train.
+type TrainId = int[0..2];
+
+plant def AspectController():
+
+    // I don't understand why we can't make these events global. Doing that makes synthesis block up.
+    uncontrollable u_emergency_started, u_emergency_ended;
+
+    controllable c_red, c_yellow, c_green;
+
+    location EmergencyRed:
+        marked;
+        edge u_emergency_ended goto RedDesired;
+
+    location RedDesired:
+        initial;
+        marked;
+        edge c_yellow goto YellowDesired;
+        edge c_green goto GreenDesired;
+
+    location YellowDesired:
+        edge u_emergency_started goto EmergencyRed;
+        edge c_red goto RedDesired;
+        edge c_green goto GreenDesired;
+
+    location GreenDesired:
+        edge u_emergency_started goto EmergencyRed;
+        edge c_red goto RedDesired;
+        edge c_yellow goto YellowDesired;
+
+end
+
+group def Signal():
+
+    control: AspectController();
+
+    alg Aspect visible_aspect = desired_aspect;
+    alg Aspect desired_aspect = switch control:
+        case EmergencyRed:  RED
+        case RedDesired:    RED
+        case YellowDesired: YELLOW
+        case GreenDesired:  GREEN
+    end;
+
+end
+
+type TrainPositionInfo = tuple(bool wholly_there; DirectionOfTravel dir);
+
+plant def TrackSection(alg trains.DirectionOfTravels train_dirs;
+                       alg TrainId initial_train_id, train_on_left_id, train_on_right_id;
+                       alg bool left_offers_train, right_offers_train):
+
+    controllable c_train_entered_from_left, c_train_entered_from_right;
+    uncontrollable u_train_left;
+
+    disc TrainId train_here = initial_train_id;
+    alg bool train_wholly_here = train_here != 0 and train_on_left_id != train_here and train_on_right_id != train_here;
+    alg DirectionOfTravel train_dir = switch train_here:
+        case 0: DIR_NONE
+        case 1: train_dirs[t1]
+        case 2: train_dirs[t2]
+    end;
+    alg bool offers_train_to_right = train_wholly_here and train_dir = DIR_RIGHT;
+    alg bool offers_train_to_left  = train_wholly_here and train_dir = DIR_LEFT;
+    alg bool train_stopped         = train_dir = DIR_NONE;
+
+    location Free:
+        initial train_here = 0;
+        marked;
+
+        edge c_train_entered_from_left  when left_offers_train  do train_here := train_on_left_id  goto Occupied;
+        edge c_train_entered_from_right when right_offers_train do train_here := train_on_right_id goto Occupied;
+
+    location Occupied:
+        initial train_here != 0;
+        marked;
+
+        edge u_train_left when train_on_right_id = train_here and train_dir = DIR_RIGHT do train_here := 0 goto Free;
+        edge u_train_left when train_on_left_id  = train_here and train_dir = DIR_LEFT  do train_here := 0 goto Free;
+
+    // Should be implied by the plant.
+    requirement invariant Free <=> train_here = 0;
+
+end
+
+enum TurnoutPosition = NORMAL, REVERSE, MOVING;
+
+plant def Turnout():
+
+    controllable c_start_moving, c_reverse, c_normal;
+
+    alg TurnoutPosition pos = switch self:
+        case Normal:  NORMAL
+        case Reverse: REVERSE
+        case Moving:  MOVING
+    end;
+
+    location Normal:
+        initial;
+        marked;
+        edge c_start_moving goto Moving;
+
+    location Reverse:
+        marked;
+        edge c_start_moving goto Moving;
+
+    location Moving:
+        edge c_reverse goto Reverse;
+        edge c_normal  goto Normal;
+
+end
+
+const int section_count = 10;
+
+plant def Train():
+
+    controllable c_move_to_left, c_move_to_right, c_stop;
+
+    alg DirectionOfTravel dir = switch self:
+        case Stopped: DIR_NONE
+        case MovingToLeft: DIR_LEFT
+        case MovingToRight: DIR_RIGHT
+    end;
+
+    location Stopped:
+        initial;
+        marked;
+        edge c_move_to_left  goto MovingToLeft;
+        edge c_move_to_right goto MovingToRight;
+
+    location MovingToLeft:
+        edge c_stop goto Stopped;
+
+    location MovingToRight:
+        edge c_stop goto Stopped;
+
+end
+
+group trains:
+
+    t1: Train();
+    t2: Train();
+
+    type DirectionOfTravels = tuple(DirectionOfTravel t1, t2);
+    alg DirectionOfTravels dirs = (t1.dir, t2.dir);
+
+end
+
+group line:
+
+    // TrackSection parameters:
+    //   (a) what directions the trains are driving in
+    //   (b) the ID of the train which is present on this section at the start of the model
+    //   (c) the ID of the train in the section to the left of this section
+    //   (d) the ID of the train in the section to the right of this section
+    //   (e) whether a train might arrive from the section to the left
+    //   (f) whether a train might arrive from the section to the right
+    b1:  TrackSection(trains.dirs, 1, 0, b2.train_here, false, b2.offers_train_to_left);
+    b2:  TrackSection(trains.dirs, 0, b1.train_here, b3.train_here, b1.offers_train_to_right, b3.offers_train_to_left);
+    b3:  TrackSection(trains.dirs, 0, b2.train_here, b4.train_here, b2.offers_train_to_right, b4.offers_train_to_left);
+    b4:  TrackSection(trains.dirs, 0, b3.train_here, b5.train_here, b3.offers_train_to_right, b5.offers_train_to_left);
+    b5:  TrackSection(trains.dirs, 0, b4.train_here, b6.train_here, b4.offers_train_to_right, b6.offers_train_to_left);
+    b6:  TrackSection(trains.dirs, 0, b5.train_here, if w1.pos = MOVING: 0 else b7.train_here end, b5.offers_train_to_right, w1.pos != MOVING and b7.offers_train_to_left);
+    b7:  TrackSection(trains.dirs, 0,
+            b6.train_here,
+            switch w1.pos: case NORMAL: b8.train_here case REVERSE: b9.train_here else 0 end,
+            b6.offers_train_to_right,
+            switch w1.pos: case NORMAL: b8.offers_train_to_left case REVERSE: b9.offers_train_to_left else false end);
+    b8:  TrackSection(trains.dirs, 0,
+            if w1.pos = NORMAL: b7.train_here else 0 end,
+            if w2.pos = NORMAL: b10.train_here else 0 end,
+            w1.pos = NORMAL and b7.offers_train_to_right,
+            w2.pos = NORMAL and b10.offers_train_to_left);
+    b9:  TrackSection(trains.dirs, 0,
+            if w1.pos = REVERSE: b7.train_here else 0 end,
+            if w2.pos = REVERSE: b10.train_here else 0 end,
+            w1.pos = REVERSE and b7.offers_train_to_right,
+            w2.pos = REVERSE and b10.offers_train_to_left);
+    b10: TrackSection(trains.dirs, 0,
+            switch w2.pos: case NORMAL: b8.train_here case REVERSE: b9.train_here else 0 end,
+            b11.train_here,
+            switch w2.pos: case NORMAL: b8.offers_train_to_right case REVERSE: b9.offers_train_to_right else false end,
+            b11.offers_train_to_left);
+    b11: TrackSection(trains.dirs, 0, if w2.pos = MOVING: 0 else b10.train_here end, b12.train_here, w2.pos != MOVING and b10.offers_train_to_right, b12.offers_train_to_left);
+    b12: TrackSection(trains.dirs, 0, b11.train_here, b13.train_here, b11.offers_train_to_right, b13.offers_train_to_left);
+    b13:  TrackSection(trains.dirs, 0, b12.train_here, b14.train_here, b12.offers_train_to_right, b14.offers_train_to_left);
+    b14:  TrackSection(trains.dirs, 0, b13.train_here, if w3.pos = MOVING: 0 else b15.train_here end, b13.offers_train_to_right, w3.pos != MOVING and b15.offers_train_to_left);
+    b15:  TrackSection(trains.dirs, 0,
+            b14.train_here,
+            switch w3.pos: case NORMAL: b16.train_here case REVERSE: b17.train_here else 0 end,
+            b14.offers_train_to_right,
+            switch w3.pos: case NORMAL: b16.offers_train_to_left case REVERSE: b17.offers_train_to_left else false end);
+    b16:  TrackSection(trains.dirs, 0,
+            if w3.pos = NORMAL: b15.train_here else 0 end,
+            if w4.pos = NORMAL: b18.train_here else 0 end,
+            w3.pos = NORMAL and b15.offers_train_to_right,
+            w4.pos = NORMAL and b18.offers_train_to_left);
+    b17:  TrackSection(trains.dirs, 0,
+            if w3.pos = REVERSE: b15.train_here else 0 end,
+            if w4.pos = REVERSE: b18.train_here else 0 end,
+            w3.pos = REVERSE and b15.offers_train_to_right,
+            w4.pos = REVERSE and b18.offers_train_to_left);
+    b18: TrackSection(trains.dirs, 0,
+            switch w4.pos: case NORMAL: b16.train_here case REVERSE: b17.train_here else 0 end,
+            b19.train_here,
+            switch w4.pos: case NORMAL: b16.offers_train_to_right case REVERSE: b17.offers_train_to_right else false end,
+            b19.offers_train_to_left);
+    b19: TrackSection(trains.dirs, 0, if w4.pos = MOVING: 0 else b18.train_here end, b20.train_here, w4.pos != MOVING and b18.offers_train_to_right, b20.offers_train_to_left);
+    b20: TrackSection(trains.dirs, 0, b19.train_here, b21.train_here, b19.offers_train_to_right, b21.offers_train_to_left);
+    b21: TrackSection(trains.dirs, 0, b20.train_here, b22.train_here, b20.offers_train_to_right, b22.offers_train_to_left);
+    b22: TrackSection(trains.dirs, 0, b21.train_here, b23.train_here, b21.offers_train_to_right, b23.offers_train_to_left);
+    b23: TrackSection(trains.dirs, 0, b22.train_here, b24.train_here, b22.offers_train_to_right, b24.offers_train_to_left);
+    b24: TrackSection(trains.dirs, 2, b23.train_here, 0, b23.offers_train_to_right, false);
+
+    w1: Turnout();
+    w2: Turnout();
+    w3: Turnout();
+    w4: Turnout();
+
+    // Signals pointing to the right
+    s11: Signal();
+    s12: Signal();
+    s13: Signal();
+    s14: Signal();
+    s15: Signal();
+    s16: Signal();
+    s18: Signal();
+    s19: Signal();
+    s110: Signal();
+    s111: Signal();
+    s112: Signal();
+    s113: Signal();
+    s114: Signal();
+    s116: Signal();
+    s117: Signal();
+    s118: Signal();
+    s119: Signal();
+    s120: Signal();
+    s121: Signal();
+    s122: Signal();
+    s123: Signal();
+
+    // Signals pointing to the left
+    s21: Signal();
+    s22: Signal();
+    s23: Signal();
+    s24: Signal();
+    s25: Signal();
+    s26: Signal();
+    s28: Signal();
+    s29: Signal();
+    s210: Signal();
+    s211: Signal();
+    s212: Signal();
+    s213: Signal();
+    s214: Signal();
+    s216: Signal();
+    s217: Signal();
+    s218: Signal();
+    s219: Signal();
+    s220: Signal();
+    s221: Signal();
+    s222: Signal();
+    s223: Signal();
+
+end
+
+plant def DirectionLocker():
+
+    controllable c_lock_going_to_left, c_lock_going_to_right, c_release;
+
+    location Released:
+        initial;
+        marked;
+        edge c_lock_going_to_left  goto LockedGoingToLeft;
+        edge c_lock_going_to_right goto LockedGoingToRight;
+
+    location LockedGoingToLeft:
+        marked;
+        edge c_release goto Released;
+
+    location LockedGoingToRight:
+        marked;
+        edge c_release goto Released;
+
+end
+
+group line_control:
+    b2thru6_dir_lock: DirectionLocker();
+    b11thru14_dir_lock: DirectionLocker();
+    b19thru23_dir_lock: DirectionLocker();
+end
+
+plant def StationSideRouteLock():
+
+    controllable c_set_open_to_top, c_set_top_to_open, c_set_open_to_bottom, c_set_bottom_to_open, c_release;
+
+    alg bool is_route_set = not NoRoute;
+
+    location NoRoute:
+        initial;
+        marked;
+        edge c_set_open_to_top    goto OpenToTop;
+        edge c_set_top_to_open    goto TopToOpen;
+        edge c_set_open_to_bottom goto OpenToBottom;
+        edge c_set_bottom_to_open goto BottomToOpen;
+
+    location OpenToTop:
+        marked;
+        edge c_release goto NoRoute;
+
+    location TopToOpen:
+        marked;
+        edge c_release goto NoRoute;
+
+    location OpenToBottom:
+        marked;
+        edge c_release goto NoRoute;
+
+    location BottomToOpen:
+        marked;
+        edge c_release goto NoRoute;
+
+end
+
+group station_control:
+
+    group a:
+        left_lock:  StationSideRouteLock();
+        right_lock: StationSideRouteLock();
+    end
+
+    group b:
+        left_lock:  StationSideRouteLock();
+        right_lock: StationSideRouteLock();
+    end
+
+end

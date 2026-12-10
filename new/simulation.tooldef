@@ -1,0 +1,16 @@
+from "lib:cif" import *;
+
+cifdatasynth(
+    "requirements.cif",
+//     "--exploration-strategy=chaining-workset",
+//     "--forward-reach=yes",
+    "--output=controlled_system.cif",
+);
+
+cifsim(
+    "simulation.cif",
+    "--svg=off",
+//     "--input-mode=svg",
+    "--stateviz=yes",
+//     "--frame-rate=30",
+);

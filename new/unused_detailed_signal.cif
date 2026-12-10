@@ -1,0 +1,77 @@
+enum Aspect = GREEN, YELLOW, RED;
+
+plant def SignalLamp():
+
+    controllable c_on, c_off;
+    uncontrollable u_failed, u_repaired;
+
+    location Off:
+        initial;
+        marked;
+        edge c_on goto On;
+        edge u_failed goto Failed;
+
+    location On:
+        edge c_off goto Off;
+        edge u_failed goto Failed;
+
+    location Failed:
+        edge u_repaired goto Off;
+
+end
+
+plant def AspectController():
+
+    controllable c_red, c_yellow, c_green;
+
+    location RedDesired:
+        initial;
+        marked;
+        edge c_yellow goto YellowDesired;
+        edge c_green goto GreenDesired;
+
+    location YellowDesired:
+        marked;
+        edge c_red goto RedDesired;
+        edge c_green goto GreenDesired;
+
+    location GreenDesired:
+        marked;
+        edge c_red goto RedDesired;
+        edge c_yellow goto YellowDesired;
+
+end
+
+group def Signal():
+
+    red:     SignalLamp();
+    yellow:  SignalLamp();
+    green:   SignalLamp();
+    control: AspectController();
+
+    alg Aspect visible_aspect = if green.On: GREEN elif yellow.On: YELLOW else RED end;
+    alg Aspect desired_aspect = switch control:
+        case RedDesired:    RED
+        case YellowDesired: YELLOW
+        case GreenDesired:  GREEN
+    end;
+
+    // At most one lamp should be on at the same time.
+    requirement invariant red.On    => not yellow.On and not green.On;
+    requirement invariant yellow.On => not red.On    and not green.On;
+    requirement invariant green.On  => not red.On    and not yellow.On;
+
+    alg bool red_should_be_on    = control.RedDesired    or (control.YellowDesired and yellow.Failed) or (control.GreenDesired and green.Failed and yellow.Failed);
+    alg bool yellow_should_be_on = control.YellowDesired or (control.GreenDesired  and green.Failed);
+    alg bool green_should_be_on  = control.GreenDesired;
+
+    // Not using state invariants here (e.g. requirement invariant red.On => red_should_be_on):
+    // that makes it impossible to request a new desired state (because there is no desired state 'off').
+    requirement red.c_on     needs     red_should_be_on;
+    requirement yellow.c_on  needs     yellow_should_be_on;
+    requirement green.c_on   needs     green_should_be_on;
+    requirement red.c_off    needs not red_should_be_on;
+    requirement yellow.c_off needs not yellow_should_be_on;
+    requirement green.c_off  needs not green_should_be_on;
+
+end

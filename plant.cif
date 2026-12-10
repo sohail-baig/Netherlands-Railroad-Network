@@ -583,6 +583,30 @@ group def LevelCrossing(alg bool approaching, on_crossing):
 
 end
 
+//  open line =========== normal
+//               \\
+//                \====== reverse
+//
+// group def AbstractTurnout(alg Speed pass_speed_normal_signal, pass_speed_reverse_signal, pass_speed_open_signal):
+//
+//     enum Position = NORMAL, REVERSE;
+//
+//     alg Position position = NORMAL;
+//
+//     alg Speed pass_speed_from_normal_track  =
+//         if position = NORMAL: pass_speed_open_signal else 0 end;
+//     alg Speed pass_speed_from_reverse_track =
+//         if position = REVERSE: pass_speed_open_signal else 0 end;
+//     alg Speed pass_speed_from_open_track =
+//         if position = NORMAL: pass_speed_normal_signal else pass_speed_reverse_signal end;
+//
+//     // Related components:
+//     //   Signal on normal side
+//     //   Signal on reverse side
+//     //   Signal on open line (rename this)
+//
+// end
+
 group line:
 
     sdl_final_down: SectionalDirectionLocking();
