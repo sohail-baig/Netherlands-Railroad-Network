@@ -9,29 +9,15 @@ type Speed = int[0..14];
 // Which train is on a block; 0 means no train.
 type TrainId = int[0..2];
 
-plant def SignalLamp():
-
-    controllable c_on, c_off;
-    uncontrollable u_failed, u_repaired;
-
-    location Off:
-        initial;
-        marked;
-        edge c_on goto On;
-        edge u_failed goto Failed;
-
-    location On:
-        edge c_off goto Off;
-        edge u_failed goto Failed;
-
-    location Failed:
-        edge u_repaired goto Off;
-
-end
-
 plant def AspectController():
 
+    // I don't understand why we can't make these events global. Doing that makes synthesis block up.
+    uncontrollable u_emergency_started, u_emergency_ended;
     controllable c_red, c_yellow, c_green;
+
+    location EmergencyRed:
+        marked;
+        edge u_emergency_ended goto RedDesired;
 
     location RedDesired:
         initial;
@@ -40,12 +26,12 @@ plant def AspectController():
         edge c_green goto GreenDesired;
 
     location YellowDesired:
-        marked;
+        edge u_emergency_started goto EmergencyRed;
         edge c_red goto RedDesired;
         edge c_green goto GreenDesired;
 
     location GreenDesired:
-        marked;
+        edge u_emergency_started goto EmergencyRed;
         edge c_red goto RedDesired;
         edge c_yellow goto YellowDesired;
 
@@ -53,35 +39,15 @@ end
 
 group def Signal():
 
-    red:     SignalLamp();
-    yellow:  SignalLamp();
-    green:   SignalLamp();
     control: AspectController();
 
-    alg Aspect visible_aspect = if green.On: GREEN elif yellow.On: YELLOW else RED end;
+    alg Aspect visible_aspect = desired_aspect;
     alg Aspect desired_aspect = switch control:
+        case EmergencyRed:  RED
         case RedDesired:    RED
         case YellowDesired: YELLOW
         case GreenDesired:  GREEN
     end;
-
-    // At most one lamp should be on at the same time.
-    requirement invariant red.On    => not yellow.On and not green.On;
-    requirement invariant yellow.On => not red.On    and not green.On;
-    requirement invariant green.On  => not red.On    and not yellow.On;
-
-    alg bool red_should_be_on    = control.RedDesired    or (control.YellowDesired and yellow.Failed) or (control.GreenDesired and green.Failed and yellow.Failed);
-    alg bool yellow_should_be_on = control.YellowDesired or (control.GreenDesired  and green.Failed);
-    alg bool green_should_be_on  = control.GreenDesired;
-
-    // Not using state invariants here (e.g. requirement invariant red.On => red_should_be_on):
-    // that makes it impossible to request a new desired state (because there is no desired state 'off').
-    requirement red.c_on     needs     red_should_be_on;
-    requirement yellow.c_on  needs     yellow_should_be_on;
-    requirement green.c_on   needs     green_should_be_on;
-    requirement red.c_off    needs not red_should_be_on;
-    requirement yellow.c_off needs not yellow_should_be_on;
-    requirement green.c_off  needs not green_should_be_on;
 
 end
 
@@ -188,25 +154,124 @@ end
 
 group line:
 
-    block1:  TrackSection(trains.dirs, 1, 0, if t1.pos = NORMAL: block2.train_here else 0 end, false, t1.pos = NORMAL and block2.offers_train_to_left);
-    block2:  TrackSection(trains.dirs, 0, switch t1.pos: case NORMAL: block1.train_here case REVERSE: block9.train_here else 0 end, block3.train_here, switch t1.pos: case NORMAL: block1.offers_train_to_right case REVERSE: block9.offers_train_to_right else false end, block3.offers_train_to_left);
-    block3:  TrackSection(trains.dirs, 0, if t1.pos = MOVING: 0 else block2.train_here end, block4.train_here, t1.pos != MOVING and block2.offers_train_to_right, block4.offers_train_to_left);
-    block4:  TrackSection(trains.dirs, 0, block3.train_here, block5.train_here, block3.offers_train_to_right, block5.offers_train_to_left);
-    block5:  TrackSection(trains.dirs, 0, block4.train_here, block6.train_here, block4.offers_train_to_right, block6.offers_train_to_left);
-    block6:  TrackSection(trains.dirs, 0, block5.train_here, if t2.pos = MOVING: 0 else block7.train_here end, block5.offers_train_to_right, t2.pos != MOVING and block7.offers_train_to_left);
-    block7:  TrackSection(trains.dirs, 0, block6.train_here, switch t2.pos: case NORMAL: block8.train_here case REVERSE: block10.train_here else 0 end, block6.offers_train_to_right, switch t2.pos: case NORMAL: block8.offers_train_to_left case REVERSE: block10.offers_train_to_left else false end);
-    block8:  TrackSection(trains.dirs, 2, if t2.pos = NORMAL: block7.train_here else 0 end, 0, t2.pos = NORMAL and block7.offers_train_to_right, false);
-    block9:  TrackSection(trains.dirs, 0, 0, if t1.pos = REVERSE: block2.train_here else 0 end, false, t1.pos = REVERSE and block2.offers_train_to_left);
-    block10: TrackSection(trains.dirs, 0, if t2.pos = REVERSE: block7.train_here else 0 end, 0, t2.pos = REVERSE and block7.offers_train_to_right, false);
+    // TrackSection parameters:
+    //   (a) what directions the trains are driving in
+    //   (b) the ID of the train which is present on this section at the start of the model
+    //   (c) the ID of the train in the section to the left of this section
+    //   (d) the ID of the train in the section to the right of this section
+    //   (e) whether a train might arrive from the section to the left
+    //   (f) whether a train might arrive from the section to the right
+    b1:  TrackSection(trains.dirs, 1, 0, b2.train_here, false, b2.offers_train_to_left);
+    b2:  TrackSection(trains.dirs, 0, b1.train_here, b3.train_here, b1.offers_train_to_right, b3.offers_train_to_left);
+    b3:  TrackSection(trains.dirs, 0, b2.train_here, b4.train_here, b2.offers_train_to_right, b4.offers_train_to_left);
+    b4:  TrackSection(trains.dirs, 0, b3.train_here, b5.train_here, b3.offers_train_to_right, b5.offers_train_to_left);
+    b5:  TrackSection(trains.dirs, 0, b4.train_here, b6.train_here, b4.offers_train_to_right, b6.offers_train_to_left);
+    b6:  TrackSection(trains.dirs, 0, b5.train_here, if w1.pos = MOVING: 0 else b7.train_here end, b5.offers_train_to_right, w1.pos != MOVING and b7.offers_train_to_left);
+    b7:  TrackSection(trains.dirs, 0,
+            b6.train_here,
+            switch w1.pos: case NORMAL: b8.train_here case REVERSE: b9.train_here else 0 end,
+            b6.offers_train_to_right,
+            switch w1.pos: case NORMAL: b8.offers_train_to_left case REVERSE: b9.offers_train_to_left else false end);
+    b8:  TrackSection(trains.dirs, 0,
+            if w1.pos = NORMAL: b7.train_here else 0 end,
+            if w2.pos = NORMAL: b10.train_here else 0 end,
+            w1.pos = NORMAL and b7.offers_train_to_right,
+            w2.pos = NORMAL and b10.offers_train_to_left);
+    b9:  TrackSection(trains.dirs, 0,
+            if w1.pos = REVERSE: b7.train_here else 0 end,
+            if w2.pos = REVERSE: b10.train_here else 0 end,
+            w1.pos = REVERSE and b7.offers_train_to_right,
+            w2.pos = REVERSE and b10.offers_train_to_left);
+    b10: TrackSection(trains.dirs, 0,
+            switch w2.pos: case NORMAL: b8.train_here case REVERSE: b9.train_here else 0 end,
+            b11.train_here,
+            switch w2.pos: case NORMAL: b8.offers_train_to_right case REVERSE: b9.offers_train_to_right else false end,
+            b11.offers_train_to_left);
+    b11: TrackSection(trains.dirs, 0, if w2.pos = MOVING: 0 else b10.train_here end, b12.train_here, w2.pos != MOVING and b10.offers_train_to_right, b12.offers_train_to_left);
+    b12: TrackSection(trains.dirs, 0, b11.train_here, b13.train_here, b11.offers_train_to_right, b13.offers_train_to_left);
+    b13:  TrackSection(trains.dirs, 0, b12.train_here, b14.train_here, b12.offers_train_to_right, b14.offers_train_to_left);
+    b14:  TrackSection(trains.dirs, 0, b13.train_here, if w3.pos = MOVING: 0 else b15.train_here end, b13.offers_train_to_right, w3.pos != MOVING and b15.offers_train_to_left);
+    b15:  TrackSection(trains.dirs, 0,
+            b14.train_here,
+            switch w3.pos: case NORMAL: b16.train_here case REVERSE: b17.train_here else 0 end,
+            b14.offers_train_to_right,
+            switch w3.pos: case NORMAL: b16.offers_train_to_left case REVERSE: b17.offers_train_to_left else false end);
+    b16:  TrackSection(trains.dirs, 0,
+            if w3.pos = NORMAL: b15.train_here else 0 end,
+            if w4.pos = NORMAL: b18.train_here else 0 end,
+            w3.pos = NORMAL and b15.offers_train_to_right,
+            w4.pos = NORMAL and b18.offers_train_to_left);
+    b17:  TrackSection(trains.dirs, 0,
+            if w3.pos = REVERSE: b15.train_here else 0 end,
+            if w4.pos = REVERSE: b18.train_here else 0 end,
+            w3.pos = REVERSE and b15.offers_train_to_right,
+            w4.pos = REVERSE and b18.offers_train_to_left);
+    b18: TrackSection(trains.dirs, 0,
+            switch w4.pos: case NORMAL: b16.train_here case REVERSE: b17.train_here else 0 end,
+            b19.train_here,
+            switch w4.pos: case NORMAL: b16.offers_train_to_right case REVERSE: b17.offers_train_to_right else false end,
+            b19.offers_train_to_left);
+    b19: TrackSection(trains.dirs, 0, if w4.pos = MOVING: 0 else b18.train_here end, b20.train_here, w4.pos != MOVING and b18.offers_train_to_right, b20.offers_train_to_left);
+    b20: TrackSection(trains.dirs, 0, b19.train_here, b21.train_here, b19.offers_train_to_right, b21.offers_train_to_left);
+    b21: TrackSection(trains.dirs, 0, b20.train_here, b22.train_here, b20.offers_train_to_right, b22.offers_train_to_left);
+    b22: TrackSection(trains.dirs, 0, b21.train_here, b23.train_here, b21.offers_train_to_right, b23.offers_train_to_left);
+    b23: TrackSection(trains.dirs, 0, b22.train_here, b24.train_here, b22.offers_train_to_right, b24.offers_train_to_left);
+    b24: TrackSection(trains.dirs, 2, b23.train_here, 0, b23.offers_train_to_right, false);
 
-    t1: Turnout();
-    t2: Turnout();
+    w1: Turnout();
+    w2: Turnout();
+    w3: Turnout();
+    w4: Turnout();
+
+    // Signals pointing to the right
+    s11: Signal();
+    s12: Signal();
+    s13: Signal();
+    s14: Signal();
+    s15: Signal();
+    s16: Signal();
+    s18: Signal();
+    s19: Signal();
+    s110: Signal();
+    s111: Signal();
+    s112: Signal();
+    s113: Signal();
+    s114: Signal();
+    s116: Signal();
+    s117: Signal();
+    s118: Signal();
+    s119: Signal();
+    s120: Signal();
+    s121: Signal();
+    s122: Signal();
+    s123: Signal();
+
+    // Signals pointing to the left
+    s21: Signal();
+    s22: Signal();
+    s23: Signal();
+    s24: Signal();
+    s25: Signal();
+    s26: Signal();
+    s28: Signal();
+    s29: Signal();
+    s210: Signal();
+    s211: Signal();
+    s212: Signal();
+    s213: Signal();
+    s214: Signal();
+    s216: Signal();
+    s217: Signal();
+    s218: Signal();
+    s219: Signal();
+    s220: Signal();
+    s221: Signal();
+    s222: Signal();
+    s223: Signal();
 
 end
 
-group def AutoSignal(TrackSection sect; alg Aspect next_desired; alg bool enabled):
-
-    phys: Signal();
+group def SignalController(Signal phys; TrackSection sect; alg Aspect next_visible; alg bool enabled):
 
     alg Aspect visible_aspect = phys.visible_aspect;
     alg Aspect desired_aspect = phys.desired_aspect;
@@ -216,8 +281,8 @@ group def AutoSignal(TrackSection sect; alg Aspect next_desired; alg bool enable
     requirement phys.control.c_green  needs sect.Free;
     requirement phys.control.c_yellow needs enabled;
     requirement phys.control.c_green  needs enabled;
-    requirement phys.control.c_yellow needs next_desired  = RED;
-    requirement phys.control.c_green  needs next_desired != RED;
+    requirement phys.control.c_yellow needs next_visible  = RED;
+    requirement phys.control.c_green  needs next_visible != RED;
 
 end
 
@@ -249,62 +314,174 @@ group def TurnoutController(Turnout phys; TrackSection sec; DirectionLocker lock
 
 end
 
-requirement signal021.visible_aspect = RED and signal023.visible_aspect = RED disables line.block2.c_train_entered_from_left;
-requirement signal031.visible_aspect = RED disables line.block3.c_train_entered_from_left;
-requirement signal041.visible_aspect = RED disables line.block4.c_train_entered_from_left;
-requirement signal051.visible_aspect = RED disables line.block5.c_train_entered_from_left;
-requirement signal061.visible_aspect = RED disables line.block6.c_train_entered_from_left;
-requirement signal071.visible_aspect = RED disables line.block7.c_train_entered_from_left;
-requirement signal081.visible_aspect = RED disables line.block8.c_train_entered_from_left;
-requirement signal101.visible_aspect = RED disables line.block10.c_train_entered_from_left;
+group line_control:
+    group to_left:
+        s21:  SignalController(line.s21,  line.b1, RED,                true);
+        s22:  SignalController(line.s22,  line.b2, s21.visible_aspect, true);
+        s23:  SignalController(line.s23,  line.b3, s22.visible_aspect, true);
+        s24:  SignalController(line.s24,  line.b4, s23.visible_aspect, true);
+        s25:  SignalController(line.s25,  line.b5, s24.visible_aspect, true);
+        s26:  SignalController(line.s25,  line.b6, s25.visible_aspect, true);
+        s28:  SignalController(line.s28,  line.b7, s26.visible_aspect, true); // TODO: only enable when switch & open line direction-locked
+        s29:  SignalController(line.s29,  line.b7, s26.visible_aspect, true); // TODO: only enable when switch & open line direction-locked
+        s210: SignalController(line.s210, line.b10, switch line.w2:
+            case Normal:  s28.visible_aspect
+            case Reverse: s29.visible_aspect
+            else RED
+        end, true); // TODO: only enable when platform section free and direction-locked (i.e.: we know that no train from the other side can enter it, trapping us in the turnout section)
+        s211: SignalController(line.s211, line.b11, s210.visible_aspect, true);
+        s212: SignalController(line.s212, line.b12, s211.visible_aspect, true);
+        s213: SignalController(line.s213, line.b13, s212.visible_aspect, true);
+        s214: SignalController(line.s214, line.b14, s213.visible_aspect, true);
+        s216: SignalController(line.s216, line.b15, s214.visible_aspect, true); // TODO: only enable when switch & open line direction-locked
+        s217: SignalController(line.s217, line.b15, s214.visible_aspect, true); // TODO: only enable when switch & open line direction-locked
+        s218: SignalController(line.s218, line.b18, switch line.w4:
+            case Normal:  s216.visible_aspect
+            case Reverse: s217.visible_aspect
+            else RED
+        end, true); // TODO: only enable when platform section free and direction-locked (i.e.: we know that no train from the other side can enter it, trapping us in the turnout section)
+        s219: SignalController(line.s219, line.b19, s218.visible_aspect, true);
+        s220: SignalController(line.s220, line.b20, s219.visible_aspect, true);
+        s221: SignalController(line.s221, line.b21, s221.visible_aspect, true);
+        s222: SignalController(line.s222, line.b22, s222.visible_aspect, true);
+        s223: SignalController(line.s223, line.b23, s223.visible_aspect, true);
+    end
 
-requirement signal012.visible_aspect = RED disables line.block10.c_train_entered_from_right;
-requirement signal022.visible_aspect = RED disables line.block2.c_train_entered_from_right;
-requirement signal032.visible_aspect = RED disables line.block3.c_train_entered_from_right;
-requirement signal042.visible_aspect = RED disables line.block4.c_train_entered_from_right;
-requirement signal052.visible_aspect = RED disables line.block5.c_train_entered_from_right;
-requirement signal062.visible_aspect = RED disables line.block6.c_train_entered_from_right;
-requirement signal072.visible_aspect = RED and signal074.visible_aspect = RED disables line.block7.c_train_entered_from_right;
-requirement signal092.visible_aspect = RED disables line.block8.c_train_entered_from_right;
+    group to_right:
+        s123: SignalController(line.s123, line.b24, RED, true);
+        s122: SignalController(line.s122, line.b23, s123.visible_aspect, true);
+        s121: SignalController(line.s121, line.b22, s122.visible_aspect, true);
+        s120: SignalController(line.s120, line.b21, s121.visible_aspect, true);
+        s119: SignalController(line.s119, line.b20, s120.visible_aspect, true);
+        s118: SignalController(line.s118, line.b19, s119.visible_aspect, true);
+        s117: SignalController(line.s117, line.b18, s118.visible_aspect, true); // TODO: only enable when switch & open line direction-locked
+        s116: SignalController(line.s116, line.b18, s118.visible_aspect, true); // TODO: only enable when switch & open line direction-locked
+        s114: SignalController(line.s114, line.b15, switch line.w3:
+            case Normal:  s116.visible_aspect
+            case Reverse: s117.visible_aspect
+            else RED
+        end, true); // TODO: only enable when platform section free and direction-locked (i.e.: we know that no train from the other side can enter it, trapping us in the turnout section)
+        s113: SignalController(line.s113, line.b14, s114.visible_aspect, true);
+        s112: SignalController(line.s112, line.b13, s113.visible_aspect, true);
+        s111: SignalController(line.s111, line.b12, s112.visible_aspect, true);
+        s110: SignalController(line.s110, line.b11, s111.visible_aspect, true);
+        s19:  SignalController(line.s19, line.b10, s110.visible_aspect, true); // TODO: only enable when switch & open line direction-locked
+        s18:  SignalController(line.s18, line.b10, s110.visible_aspect, true); // TODO: only enable when switch & open line direction-locked
+        s16:  SignalController(line.s16, line.b7, switch line.w1:
+            case Normal:  s18.visible_aspect
+            case Reverse: s19.visible_aspect
+            else RED
+        end, true); // TODO: only enable when platform section free and direction-locked (i.e.: we know that no train from the other side can enter it, trapping us in the turnout section)
+        s15:  SignalController(line.s15, line.b6, s16.visible_aspect, true);
+        s14:  SignalController(line.s14, line.b5, s15.visible_aspect, true);
+        s13:  SignalController(line.s13, line.b4, s14.visible_aspect, true);
+        s12:  SignalController(line.s12, line.b3, s13.visible_aspect, true);
+        s11:  SignalController(line.s11, line.b2, s12.visible_aspect, true);
+    end
+end
 
-t1_control: TurnoutController(line.t1, line.block2, lock_block_3_thru_6);
-t2_control: TurnoutController(line.t2, line.block7, lock_block_3_thru_6);
+group train_control:
+    group to_left:
+        requirement line.s21.visible_aspect = RED disables line.b1.c_train_entered_from_right;
+        requirement line.s22.visible_aspect = RED disables line.b2.c_train_entered_from_right;
+        requirement line.s23.visible_aspect = RED disables line.b3.c_train_entered_from_right;
+        requirement line.s24.visible_aspect = RED disables line.b4.c_train_entered_from_right;
+        requirement line.s25.visible_aspect = RED disables line.b5.c_train_entered_from_right;
+        requirement line.s26.visible_aspect = RED disables line.b6.c_train_entered_from_right;
+        requirement line.s28.visible_aspect = RED and line.s29.visible_aspect = RED disables line.b7.c_train_entered_from_right;
+        requirement line.s210.visible_aspect = RED disables line.b10.c_train_entered_from_right;
+        requirement line.s211.visible_aspect = RED disables line.b11.c_train_entered_from_right;
+        requirement line.s212.visible_aspect = RED disables line.b12.c_train_entered_from_right;
+        requirement line.s213.visible_aspect = RED disables line.b13.c_train_entered_from_right;
+        requirement line.s214.visible_aspect = RED disables line.b14.c_train_entered_from_right;
+        requirement line.s216.visible_aspect = RED and line.s217.visible_aspect = RED disables line.b15.c_train_entered_from_right;
+        requirement line.s218.visible_aspect = RED disables line.b18.c_train_entered_from_right;
+        requirement line.s219.visible_aspect = RED disables line.b19.c_train_entered_from_right;
+        requirement line.s220.visible_aspect = RED disables line.b20.c_train_entered_from_right;
+        requirement line.s221.visible_aspect = RED disables line.b21.c_train_entered_from_right;
+        requirement line.s222.visible_aspect = RED disables line.b22.c_train_entered_from_right;
+        requirement line.s223.visible_aspect = RED disables line.b23.c_train_entered_from_right;
+    end
+    group to_right:
+        requirement line.s11.visible_aspect = RED disables line.b2.c_train_entered_from_left;
+        requirement line.s12.visible_aspect = RED disables line.b3.c_train_entered_from_left;
+        requirement line.s13.visible_aspect = RED disables line.b4.c_train_entered_from_left;
+        requirement line.s14.visible_aspect = RED disables line.b5.c_train_entered_from_left;
+        requirement line.s15.visible_aspect = RED disables line.b6.c_train_entered_from_left;
+        requirement line.s16.visible_aspect = RED disables line.b7.c_train_entered_from_left;
+        requirement line.s18.visible_aspect = RED and line.s29.visible_aspect = RED disables line.b10.c_train_entered_from_left;
+        requirement line.s110.visible_aspect = RED disables line.b11.c_train_entered_from_left;
+        requirement line.s111.visible_aspect = RED disables line.b12.c_train_entered_from_left;
+        requirement line.s112.visible_aspect = RED disables line.b13.c_train_entered_from_left;
+        requirement line.s113.visible_aspect = RED disables line.b14.c_train_entered_from_left;
+        requirement line.s114.visible_aspect = RED disables line.b15.c_train_entered_from_left;
+        requirement line.s116.visible_aspect = RED and line.s217.visible_aspect = RED disables line.b16.c_train_entered_from_left;
+        requirement line.s118.visible_aspect = RED disables line.b19.c_train_entered_from_left;
+        requirement line.s119.visible_aspect = RED disables line.b20.c_train_entered_from_left;
+        requirement line.s120.visible_aspect = RED disables line.b21.c_train_entered_from_left;
+        requirement line.s121.visible_aspect = RED disables line.b22.c_train_entered_from_left;
+        requirement line.s122.visible_aspect = RED disables line.b23.c_train_entered_from_left;
+        requirement line.s123.visible_aspect = RED disables line.b24.c_train_entered_from_left;
+    end
+end
 
-signal021: AutoSignal(line.block2, RED, line.t1.Normal and lock_block_3_thru_6.LockedGoingToRight);
-signal022: AutoSignal(line.block2, switch line.t1:
-    case Normal:  signal012.visible_aspect
-    case Reverse: signal092.visible_aspect
-    else RED
-end, lock_block_3_thru_6.LockedGoingToLeft);
-signal023: AutoSignal(line.block2, signal031.visible_aspect, line.t1.Reverse and lock_block_3_thru_6.LockedGoingToRight);
+// requirement signal021.visible_aspect = RED and signal023.visible_aspect = RED disables line.block2.c_train_entered_from_left;
+// requirement signal031.visible_aspect = RED disables line.block3.c_train_entered_from_left;
+// requirement signal041.visible_aspect = RED disables line.block4.c_train_entered_from_left;
+// requirement signal051.visible_aspect = RED disables line.block5.c_train_entered_from_left;
+// requirement signal061.visible_aspect = RED disables line.block6.c_train_entered_from_left;
+// requirement signal071.visible_aspect = RED disables line.block7.c_train_entered_from_left;
+// requirement signal081.visible_aspect = RED disables line.block8.c_train_entered_from_left;
+// requirement signal101.visible_aspect = RED disables line.block10.c_train_entered_from_left;
+//
+// requirement signal012.visible_aspect = RED disables line.block10.c_train_entered_from_right;
+// requirement signal022.visible_aspect = RED disables line.block2.c_train_entered_from_right;
+// requirement signal032.visible_aspect = RED disables line.block3.c_train_entered_from_right;
+// requirement signal042.visible_aspect = RED disables line.block4.c_train_entered_from_right;
+// requirement signal052.visible_aspect = RED disables line.block5.c_train_entered_from_right;
+// requirement signal062.visible_aspect = RED disables line.block6.c_train_entered_from_right;
+// requirement signal072.visible_aspect = RED and signal074.visible_aspect = RED disables line.block7.c_train_entered_from_right;
+// requirement signal092.visible_aspect = RED disables line.block8.c_train_entered_from_right;
+//
+// t1_control: TurnoutController(line.t1, line.block2, lock_block_3_thru_6);
+// t2_control: TurnoutController(line.t2, line.block7, lock_block_3_thru_6);
+//
+// signal021: AutoSignal(line.block2, RED, line.t1.Normal and lock_block_3_thru_6.LockedGoingToRight);
+// signal022: AutoSignal(line.block2, switch line.t1:
+//     case Normal:  signal012.visible_aspect
+//     case Reverse: signal092.visible_aspect
+//     else RED
+// end, lock_block_3_thru_6.LockedGoingToLeft);
+// signal023: AutoSignal(line.block2, signal031.visible_aspect, line.t1.Reverse and lock_block_3_thru_6.LockedGoingToRight);
+//
+// signal071: AutoSignal(line.block7, switch line.t2:
+//     case Normal:  signal081.visible_aspect
+//     case Reverse: signal101.visible_aspect
+//     else RED
+// end, lock_block_3_thru_6.LockedGoingToRight);
+// signal072: AutoSignal(line.block7, signal062.visible_aspect, line.t2.Normal  and lock_block_3_thru_6.LockedGoingToLeft);
+// signal074: AutoSignal(line.block7, signal062.visible_aspect, line.t2.Reverse and lock_block_3_thru_6.LockedGoingToLeft);
+//
+// lock_block_3_thru_6: DirectionLocker();
+//
+// signal012: AutoSignal(line.block1,  RED, true);
+// signal092: AutoSignal(line.block9,  RED, true);
+// signal081: AutoSignal(line.block8,  RED, true);
+// signal101: AutoSignal(line.block10, RED, true);
+//
+// signal031: AutoSignal(line.block3, signal041.visible_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
+// // signal031: AutoSignal(line.block3, RED, true);
+// signal041: AutoSignal(line.block4, signal051.visible_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
+// signal051: AutoSignal(line.block5, signal061.visible_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
+// signal061: AutoSignal(line.block6, signal071.visible_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
+//
+// signal032: AutoSignal(line.block3, signal022.visible_aspect, not lock_block_3_thru_6.LockedGoingToRight);
+// signal042: AutoSignal(line.block4, signal032.visible_aspect, not lock_block_3_thru_6.LockedGoingToRight);
+// signal052: AutoSignal(line.block5, signal042.visible_aspect, not lock_block_3_thru_6.LockedGoingToRight);
+// signal062: AutoSignal(line.block6, signal052.visible_aspect, not lock_block_3_thru_6.LockedGoingToRight);
 
-signal071: AutoSignal(line.block7, switch line.t2:
-    case Normal:  signal081.visible_aspect
-    case Reverse: signal101.visible_aspect
-    else RED
-end, lock_block_3_thru_6.LockedGoingToRight);
-signal072: AutoSignal(line.block7, signal062.visible_aspect, line.t2.Normal  and lock_block_3_thru_6.LockedGoingToLeft);
-signal074: AutoSignal(line.block7, signal062.visible_aspect, line.t2.Reverse and lock_block_3_thru_6.LockedGoingToLeft);
-
-lock_block_3_thru_6: DirectionLocker();
-
-signal012: AutoSignal(line.block1,  RED, true);
-signal092: AutoSignal(line.block9,  RED, true);
-signal081: AutoSignal(line.block8,  RED, true);
-signal101: AutoSignal(line.block10, RED, true);
-
-signal031: AutoSignal(line.block3, signal041.visible_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
-// signal031: AutoSignal(line.block3, RED, true);
-signal041: AutoSignal(line.block4, signal051.visible_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
-signal051: AutoSignal(line.block5, signal061.visible_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
-signal061: AutoSignal(line.block6, signal071.visible_aspect, not lock_block_3_thru_6.LockedGoingToLeft);
-
-signal032: AutoSignal(line.block3, signal022.visible_aspect, not lock_block_3_thru_6.LockedGoingToRight);
-signal042: AutoSignal(line.block4, signal032.visible_aspect, not lock_block_3_thru_6.LockedGoingToRight);
-signal052: AutoSignal(line.block5, signal042.visible_aspect, not lock_block_3_thru_6.LockedGoingToRight);
-signal062: AutoSignal(line.block6, signal052.visible_aspect, not lock_block_3_thru_6.LockedGoingToRight);
-
-requirement {lock_block_3_thru_6.c_lock_going_to_left, lock_block_3_thru_6.c_lock_going_to_right, lock_block_3_thru_6.c_release, line.t1.c_start_moving, line.t2.c_start_moving}
-needs line.block2.Free and line.block3.Free and line.block4.Free and line.block5.Free and line.block6.Free and line.block7.Free;
+// requirement {lock_block_3_thru_6.c_lock_going_to_left, lock_block_3_thru_6.c_lock_going_to_right, lock_block_3_thru_6.c_release, line.t1.c_start_moving, line.t2.c_start_moving}
+// needs line.block2.Free and line.block3.Free and line.block4.Free and line.block5.Free and line.block6.Free and line.block7.Free;
 
 // TODO: improve locking, prevent train from getting stuck in a turnout block
+// TODO: model new railway
