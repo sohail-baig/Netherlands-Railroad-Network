@@ -1,10 +1,5 @@
-enum BlockSide = BS_LEFT, BS_RIGHT;
 enum DirectionOfTravel = DIR_NONE, DIR_LEFT, DIR_RIGHT;
 enum Aspect = GREEN, YELLOW, RED;
-enum TrainPosition = POS_NONE, POS_LEFT, POS_MIDDLE, POS_RIGHT;
-
-// The maximum speed
-type Speed = int[0..14];
 
 // Which train is on a block; 0 means no train.
 type TrainId = int[0..2];
