@@ -1,14 +1,14 @@
 from "lib:cif" import *;
 
 cifdatasynth(
-    "new_plant.cif",
+    "requirements.cif",
 //     "--exploration-strategy=chaining-workset",
 //     "--forward-reach=yes",
-    "--output=new_controlled_system.cif",
+    "--output=controlled_system.cif",
 );
 
 cifsim(
-    "new_sim.cif",
+    "simulation.cif",
     "--svg=off",
 //     "--input-mode=svg",
     "--stateviz=yes",
