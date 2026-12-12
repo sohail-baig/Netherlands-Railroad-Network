@@ -203,7 +203,7 @@ group train_control:
         requirement line.s112.visible_aspect = RED disables line.b13.c_train_entered_from_left;
         requirement line.s113.visible_aspect = RED disables line.b14.c_train_entered_from_left;
         requirement line.s114.visible_aspect = RED disables line.b15.c_train_entered_from_left;
-        requirement line.s116.visible_aspect = RED and line.s117.visible_aspect = RED disables line.b16.c_train_entered_from_left;
+        requirement line.s116.visible_aspect = RED and line.s117.visible_aspect = RED disables line.b18.c_train_entered_from_left;
         requirement line.s118.visible_aspect = RED disables line.b19.c_train_entered_from_left;
         requirement line.s119.visible_aspect = RED disables line.b20.c_train_entered_from_left;
         requirement line.s120.visible_aspect = RED disables line.b21.c_train_entered_from_left;
