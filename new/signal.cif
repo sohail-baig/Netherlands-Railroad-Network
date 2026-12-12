@@ -1,0 +1,38 @@
+enum Aspect = GREEN, YELLOW, RED;
+
+plant def SignalLamp():
+
+    controllable c_on, c_off;
+    uncontrollable u_failed, u_repaired;
+
+    location Off:
+        initial;
+        marked;
+        edge c_on goto On;
+        edge u_failed goto Failed;
+
+    location On:
+        edge c_off goto Off;
+        edge u_failed goto Failed;
+
+    location Failed:
+        edge u_repaired goto Off;
+
+end
+
+group def Signal():
+
+    red:     SignalLamp();
+    yellow:  SignalLamp();
+    green:   SignalLamp();
+
+    alg Aspect visible_aspect =
+        if green.On and yellow.Off and red.Off:
+            GREEN
+        elif yellow.On and green.Off and red.Off:
+            YELLOW
+        else
+            RED
+        end;
+
+end
