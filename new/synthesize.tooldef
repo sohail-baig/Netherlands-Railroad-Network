@@ -1,0 +1,8 @@
+from "lib:cif" import *;
+
+cifdatasynth(
+    "requirements.cif",
+    "--exploration-strategy=chaining-workset",
+    "--output=controlled_system.cif",
+    "-t nodes",
+);

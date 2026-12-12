@@ -24,7 +24,7 @@ end
 enum TurnoutPosition = NORMAL, REVERSE, NOT_LOCKED;
 
 group def Turnout():
-    controllable c_release;
+    controllable c_release, c_reverse, c_normal;
 
     input TurnoutPosition pos;
 end
@@ -69,7 +69,7 @@ group def Train():
     end
 
     input DirectionOfTravel2 dir;
-    input bool can_move;
+    input bool can_move, traction_ok, brakes_ok;
 end
 
 func int head_block_from_next_boundary(DirectionOfTravel2 dir; int next_boundary; bool on_loop_block):

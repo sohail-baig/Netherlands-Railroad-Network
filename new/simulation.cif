@@ -50,12 +50,15 @@ end
 func string ok_svg_color(bool ok):
     return if ok: "lime" else "red" end;
 end
+
 // Barrier arm angle around its pivot: down, moving, up.
 func string barrier_transform(bool up, down):
-    return "rotate(" + (if down: "0" elif up: "-80" else "-40" end) + ",700,355)";
+    // The last two parameters give the (x, y) coordinate which the boom barrier is rotated around.
+    // This should correspond to the left side of the SVG rectangle.
+    return "rotate(" + (if down: "0" elif up: "-80" else "-40" end) + ",750,500)";
 end
 
-// Colour of the road where it crosses the track: open, closing/opening, barriers down.
+// Color of the road where it crosses the track: open, closing/opening, barriers down.
 func string road_color(bool barriers_up, barriers_down, lights_showing):
     return if barriers_down: "red" elif barriers_up and not lights_showing: "darkgray" else "orange" end;
 end
@@ -68,9 +71,82 @@ group def CatenarySection():
 end
 
 group line_control:
-    b2thru6_dir_lock: DirectionLocker();
+    b2thru6_dir_lock:   DirectionLocker();
     b11thru14_dir_lock: DirectionLocker();
     b19thru23_dir_lock: DirectionLocker();
+
+    b2thru6_dir_lock_controls:   DirectionLockControls(b2thru6_dir_lock,    2,  6);
+    b11thru14_dir_lock_controls: DirectionLockControls(b11thru14_dir_lock, 11, 14);
+    b19thru23_dir_lock_controls: DirectionLockControls(b19thru23_dir_lock, 19, 23);
+end
+
+group def TrainFaultInputs(Train t; alg int[1..2] train_id):
+    alg string prefix = "t" + <string>train_id + "-";
+
+    svgin id prefix + "traction-btn"
+          event if t.traction_ok: t.traction.u_fault
+                else t.traction.u_repaired end;
+    svgin id prefix + "brakes-btn"
+          event if t.brakes_ok:   t.brakes.u_fault
+          else t.brakes.u_repaired   end;
+
+    svgout id prefix + "traction-btn-bg"
+           attr "fill" value ok_svg_color(t.traction_ok);
+    svgout id prefix + "brakes-btn-bg"
+           attr "fill" value ok_svg_color(t.brakes_ok);
+
+    svgout id prefix + "traction-txt" text value if t.traction_ok: "traction ok" else "traction fault" end;
+    svgout id prefix + "brakes-txt"   text value if t.brakes_ok:   "brakes ok"   else "brakes applied" end;
+end
+
+group def CatenaryTripButton(CatenarySection sec; alg string name, human_name):
+    alg string prefix = "cat-" + name + "-";
+
+    svgout id prefix + "txt"    text value human_name + ": " + if sec.energized: "on" else "off" end;
+    svgout id prefix + "btn-bg" attr "fill" value ok_svg_color(sec.energized);
+    svgin  id prefix + "btn"    event if sec.energized: sec.u_trip else sec.c_reclose end;
+end
+
+group def StationSideLockingControls(StationSideRouteLock l; alg int[1..24] open_block_id, top_block_id, bottom_block_id; alg string station_side):
+    svgin id "lock-b" + <string>open_block_id   + "-to-b" + <string>top_block_id    + "-btn" event l.c_set_open_to_top;
+    svgin id "lock-b" + <string>open_block_id   + "-to-b" + <string>bottom_block_id + "-btn" event l.c_set_open_to_bottom;
+    svgin id "lock-b" + <string>top_block_id    + "-to-b" + <string>open_block_id   + "-btn" event l.c_set_top_to_open;
+    svgin id "lock-b" + <string>bottom_block_id + "-to-b" + <string>open_block_id   + "-btn" event l.c_set_bottom_to_open;
+    svgin id station_side                                                   + "-release-btn" event l.c_release;
+
+    svgout id "lock-b" + <string>open_block_id   + "-to-b" + <string>top_block_id    + "-btn-bg" attr "fill" value switch l.route: case NO_ROUTE: "yellow" case OPEN_TO_TOP:    "lime" else "lightgray" end;
+    svgout id "lock-b" + <string>open_block_id   + "-to-b" + <string>bottom_block_id + "-btn-bg" attr "fill" value switch l.route: case NO_ROUTE: "yellow" case OPEN_TO_BOTTOM: "lime" else "lightgray" end;
+    svgout id "lock-b" + <string>top_block_id    + "-to-b" + <string>open_block_id   + "-btn-bg" attr "fill" value switch l.route: case NO_ROUTE: "yellow" case TOP_TO_OPEN:    "lime" else "lightgray" end;
+    svgout id "lock-b" + <string>bottom_block_id + "-to-b" + <string>open_block_id   + "-btn-bg" attr "fill" value switch l.route: case NO_ROUTE: "yellow" case BOTTOM_TO_OPEN: "lime" else "lightgray" end;
+    svgout id station_side                                                   + "-release-btn-bg" attr "fill" value if l.route = NO_ROUTE: "lightgray" else "yellow" end;
+end
+
+group def DirectionLockControls(DirectionLocker l; alg int[1..24] leftmost_block_id, rightmost_block_id):
+    alg string prefix = "locked-dir-b" + <string>leftmost_block_id + "-b" + <string>rightmost_block_id + "-";
+
+    svgin id prefix + "release-btn" event l.c_release;
+    svgin id prefix + "left-btn"    event l.c_lock_going_to_left;
+    svgin id prefix + "right-btn"   event l.c_lock_going_to_right;
+
+    svgout id prefix + "release-btn-bg" attr "fill" value if l.locked_direction = DIR_NONE: "lightgray" else "yellow" end;
+    svgout id prefix + "left-btn-bg"    attr "fill" value switch l.locked_direction: case DIR_NONE: "yellow" case DIR_LEFT:  "lime" else "yellow" end;
+    svgout id prefix + "right-btn-bg"   attr "fill" value switch l.locked_direction: case DIR_NONE: "yellow" case DIR_RIGHT: "lime" else "yellow" end;
+end
+
+group def TurnoutControls(Turnout w; alg int[1..4] turnout_id):
+
+    svgin id "w" + <string>turnout_id              event w.c_release;
+    svgin id "w" + <string>turnout_id + "-normal"  event w.c_normal;
+    svgin id "w" + <string>turnout_id + "-reverse" event w.c_reverse;
+
+    svgout id "w" + <string>turnout_id + "-normal"  attr "fill" value if w.pos = NORMAL:  "#008dff" else "lightgray" end;
+    svgout id "w" + <string>turnout_id + "-reverse" attr "fill" value if w.pos = REVERSE: "#008dff" else "lightgray" end;
+
+end
+
+group trains:
+    t1_inputs: TrainFaultInputs(t1, 1);
+    t2_inputs: TrainFaultInputs(t2, 2);
 end
 
 group line:
@@ -81,38 +157,33 @@ group line:
     cat_station_b: CatenarySection();
     cat_b19thru24: CatenarySection();
 
-    // Faults only happen when clicked: in SVG input mode, events without a button would fire on their own.
-//     svgin id "t1-traction-btn" event if t1.traction_ok: t1.traction.u_fault else t1.traction.u_repaired end;
-//     svgin id "t1-brakes-btn"   event if t1.brakes_ok:   t1.brakes.u_fault   else t1.brakes.u_repaired   end;
-//     svgin id "cat-a-btn"       event if cat_a.energized: cat_a.u_trip else cat_a.c_reclose end;
-//     svgin id "cat-b-btn"       event if cat_b.energized: cat_b.u_trip else cat_b.c_reclose end;
-//
-//     svgout id "t1-traction-btn-bg" attr "fill" value ok_svg_color(t1.traction_ok);
-//     svgout id "t1-brakes-btn-bg"   attr "fill" value ok_svg_color(t1.brakes_ok);
-//     svgout id "cat-a-btn-bg"       attr "fill" value ok_svg_color(cat_a.energized);
-//     svgout id "cat-b-btn-bg"       attr "fill" value ok_svg_color(cat_b.energized);
-//
-//     svgout id "t1-traction-txt" text value if t1.traction_ok: "traction ok" else "traction fault" end;
-//     svgout id "t1-brakes-txt"   text value if t1.brakes_ok:   "brakes ok"   else "brakes applied" end;
-//     svgout id "cat-a-txt"       text value if cat_a.energized: "b1-b3: on" else "b1-b3: off" end;
-//     svgout id "cat-b-txt"       text value if cat_b.energized: "b4-b6: on" else "b4-b6: off" end;
-//
-//     svgin id "lc-lamp-btn"  event if lc.lamp_ok:      lc.lamp.u_fault      else lc.lamp.u_repaired      end;
-//     svgin id "lc-mech-btn"  event if lc.mechanism_ok: lc.mechanism.u_fault else lc.mechanism.u_repaired end;
-//     svgin id "lc-power-btn" event if lc.power_on:     lc.power.u_loss      else lc.power.u_restored     end;
-//
-//     svgout id "lc-lamp-btn-bg"  attr "fill" value ok_svg_color(lc.lamp_ok);
-//     svgout id "lc-mech-btn-bg"  attr "fill" value ok_svg_color(lc.mechanism_ok);
-//     svgout id "lc-power-btn-bg" attr "fill" value ok_svg_color(lc.power_on);
-//
-//     svgout id "lc-lamp-txt"  text value if lc.lamp_ok:      "lamp ok"      else "lamp fault"      end;
-//     svgout id "lc-mech-txt"  text value if lc.mechanism_ok: "barrier ok"   else "barrier fault"   end;
-//     svgout id "lc-power-txt" text value if lc.power_on:     "power on"     else "power lost"      end;
-//
-//     svgout id "lc-light"   attr "fill" value if lc.lights_showing: "red" else "darkgray" end;
-//     svgout id "lc-barrier" attr "transform" value barrier_transform(lc.barriers_up, lc.barriers_down);
-//     svgout id "lc-status"  text value if lc.proven_closed: "proven closed" else "not closed" end;
-//     svgout id "lc-road"    attr "fill" value road_color(lc.barriers_up, lc.barriers_down, lc.lights_showing);
+    cat_b1thru6_trip_btn:   CatenaryTripButton(cat_b1thru6, "b1thru6", "b1-b6");
+    cat_station_a_trip_btn: CatenaryTripButton(cat_station_a, "station-a", "station A");
+    cat_b11thru14_trip_btn: CatenaryTripButton(cat_b11thru14, "b11thru14", "b11-b14");
+    cat_station_b_trip_btn: CatenaryTripButton(cat_station_b, "station-b", "station B");
+    cat_b19thru24_trip_btn: CatenaryTripButton(cat_b19thru24, "b19thru24", "b19-b24");
+
+    w1_controls: TurnoutControls(w1, 1);
+    w2_controls: TurnoutControls(w2, 2);
+    w3_controls: TurnoutControls(w3, 3);
+    w4_controls: TurnoutControls(w4, 4);
+
+    svgin id "lc-lamp-btn"  event if lc.lamp_ok:      lc.lamp.u_fault      else lc.lamp.u_repaired      end;
+    svgin id "lc-mech-btn"  event if lc.mechanism_ok: lc.mechanism.u_fault else lc.mechanism.u_repaired end;
+    svgin id "lc-power-btn" event if lc.power_on:     lc.power.u_loss      else lc.power.u_restored     end;
+
+    svgout id "lc-lamp-btn-bg"  attr "fill" value ok_svg_color(lc.lamp_ok);
+    svgout id "lc-mech-btn-bg"  attr "fill" value ok_svg_color(lc.mechanism_ok);
+    svgout id "lc-power-btn-bg" attr "fill" value ok_svg_color(lc.power_on);
+
+    svgout id "lc-lamp-txt"  text value if lc.lamp_ok:      "lamp ok"      else "lamp fault"      end;
+    svgout id "lc-mech-txt"  text value if lc.mechanism_ok: "barrier ok"   else "barrier fault"   end;
+    svgout id "lc-power-txt" text value if lc.power_on:     "power on"     else "power lost"      end;
+
+    svgout id "lc-light"   attr "fill" value if lc.lights_showing: "red" else "darkgray" end;
+    svgout id "lc-barrier" attr "transform" value barrier_transform(lc.barriers_up, lc.barriers_down);
+    svgout id "lc-status"  text value if lc.proven_closed: "proven closed" else "not closed" end;
+    svgout id "lc-road"    attr "fill" value road_color(lc.barriers_up, lc.barriers_down, lc.lights_showing);
 
     svgout id "b1-occupied" attr "fill" value occupied_svg_color(b1.is_occupied);
     svgout id "b2-occupied" attr "fill" value occupied_svg_color(b2.is_occupied);
@@ -213,8 +284,12 @@ group line:
 
 end
 
+enum StationSideRoute = OPEN_TO_TOP, TOP_TO_OPEN, OPEN_TO_BOTTOM, BOTTOM_TO_OPEN, NO_ROUTE;
+
 group def StationSideRouteLock():
     controllable c_set_open_to_top, c_set_top_to_open, c_set_open_to_bottom, c_set_bottom_to_open, c_release;
+
+    input StationSideRoute route;
 end
 
 group station_control:
@@ -222,85 +297,22 @@ group station_control:
     group a:
         left_lock:  StationSideRouteLock();
         right_lock: StationSideRouteLock();
+
+        left_lock_controls: StationSideLockingControls(left_lock,    6, 8, 9, "station-a-left");
+        right_lock_controls: StationSideLockingControls(right_lock, 11, 8, 9, "station-a-right");
     end
 
     group b:
         left_lock:  StationSideRouteLock();
         right_lock: StationSideRouteLock();
+
+        left_lock_controls: StationSideLockingControls(left_lock,   14, 16, 17, "station-b-left");
+        right_lock_controls: StationSideLockingControls(right_lock, 19, 16, 17, "station-b-right");
     end
 
 end
 
 group todo:
-
-    plant def ForbidCatenaryFailure(CatenarySection c):
-        location:
-            initial;
-            marked;
-            edge c.u_trip when false;
-    end
-
-    plant def ForbidTurnoutRelease(Turnout t):
-        location:
-            initial;
-            marked;
-            edge t.c_release when false;
-    end
-
-    group line_failure:
-        cat_b1thru6:   ForbidCatenaryFailure(line.cat_b1thru6);
-        cat_station_a: ForbidCatenaryFailure(line.cat_station_a);
-        cat_b11thru14: ForbidCatenaryFailure(line.cat_b11thru14);
-        cat_station_b: ForbidCatenaryFailure(line.cat_station_b);
-        cat_b19thru24: ForbidCatenaryFailure(line.cat_b19thru24);
-
-        w1: ForbidTurnoutRelease(line.w1);
-        w2: ForbidTurnoutRelease(line.w2);
-        w3: ForbidTurnoutRelease(line.w3);
-        w4: ForbidTurnoutRelease(line.w4);
-    end
-
-    plant def ForbidStationSideRouteLockRelease(StationSideRouteLock l):
-        location:
-            initial;
-            marked;
-            edge l.c_release when false;
-    end
-
-    plant def ForbidDirectionLockRelease(DirectionLocker l):
-        location:
-            initial;
-            marked;
-            edge l.c_release when false;
-    end
-
-    group route_locking:
-        group a:
-            left_lock:  ForbidStationSideRouteLockRelease(station_control.a.left_lock);
-            right_lock: ForbidStationSideRouteLockRelease(station_control.a.right_lock);
-        end
-        group b:
-            left_lock:  ForbidStationSideRouteLockRelease(station_control.b.left_lock);
-            right_lock: ForbidStationSideRouteLockRelease(station_control.b.right_lock);
-        end
-
-        b2thru6_dir_lock: ForbidDirectionLockRelease(line_control.b2thru6_dir_lock);
-        b11thru14_dir_lock: ForbidDirectionLockRelease(line_control.b11thru14_dir_lock);
-        b19thru23_dir_lock: ForbidDirectionLockRelease(line_control.b19thru23_dir_lock);
-    end
-
-    plant def ForbidComponentFailure(Train t):
-        location:
-            initial;
-            marked;
-            edge t.traction.u_fault when false;
-            edge t.brakes.u_fault when false;
-    end
-
-    group train_failure:
-        t1: ForbidComponentFailure(trains.t1);
-        t2: ForbidComponentFailure(trains.t2);
-    end
 
     plant def ForbidLampFailure(Signal s):
         location:
@@ -357,14 +369,14 @@ group todo:
         s223: ForbidLampFailure(line.s223);
     end
 
-    plant level_crossing:
-        location:
-            initial;
-            marked;
-            edge line.lc.lamp.u_fault when false;
-            edge line.lc.mechanism.u_fault when false;
-            edge line.lc.power.u_loss when false;
-    end
+//     plant level_crossing:
+//         location:
+//             initial;
+//             marked;
+//             edge line.lc.lamp.u_fault when false;
+//             edge line.lc.mechanism.u_fault when false;
+//             edge line.lc.power.u_loss when false;
+//     end
 
 end
 

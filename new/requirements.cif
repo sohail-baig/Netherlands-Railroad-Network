@@ -80,8 +80,8 @@ group line_control:
         s24:  SignalController(line.s24,  line.b4.Free, line.s23.visible_aspect, b2thru6_dir_lock.locked_direction != DIR_RIGHT);
         s25:  SignalController(line.s25,  line.b5.Free, line.s24.visible_aspect, b2thru6_dir_lock.locked_direction != DIR_RIGHT);
         s26:  SignalController(line.s26,  line.b6.Free, line.s25.visible_aspect, b2thru6_dir_lock.locked_direction != DIR_RIGHT);
-        s28:  SignalController(line.s28,  line.b7.Free, line.s26.visible_aspect, station_control.a.left_lock.TopToOpen);    // implies dir. lock
-        s29:  SignalController(line.s29,  line.b7.Free, line.s26.visible_aspect, station_control.a.left_lock.BottomToOpen); // implies dir. lock
+        s28:  SignalController(line.s28,  line.b7.Free, line.s26.visible_aspect, station_control.a.left_lock.route = TOP_TO_OPEN);    // implies dir. lock
+        s29:  SignalController(line.s29,  line.b7.Free, line.s26.visible_aspect, station_control.a.left_lock.route = BOTTOM_TO_OPEN); // implies dir. lock
         s210: SignalController(line.s210, line.b10.Free and switch line.w2:
             case Normal:  line.b8.Free
             case Reverse: line.b9.Free
@@ -90,13 +90,13 @@ group line_control:
             case Normal:  line.s28.visible_aspect
             case Reverse: line.s29.visible_aspect
             else RED
-        end, station_control.a.right_lock.OpenToTop or station_control.a.right_lock.OpenToBottom);
+        end, station_control.a.right_lock.route = OPEN_TO_TOP or station_control.a.right_lock.route = OPEN_TO_BOTTOM);
         s211: SignalController(line.s211, line.b11.Free, line.s210.visible_aspect, b11thru14_dir_lock.locked_direction != DIR_RIGHT);
         s212: SignalController(line.s212, line.b12.Free, line.s211.visible_aspect, line.lc.proven_closed and b11thru14_dir_lock.locked_direction != DIR_RIGHT);
         s213: SignalController(line.s213, line.b13.Free, line.s212.visible_aspect, b11thru14_dir_lock.locked_direction != DIR_RIGHT);
         s214: SignalController(line.s214, line.b14.Free, line.s213.visible_aspect, b11thru14_dir_lock.locked_direction != DIR_RIGHT);
-        s216: SignalController(line.s216, line.b15.Free, line.s214.visible_aspect, station_control.b.left_lock.TopToOpen);    // implies dir. lock
-        s217: SignalController(line.s217, line.b15.Free, line.s214.visible_aspect, station_control.b.left_lock.BottomToOpen); // implies dir. lock
+        s216: SignalController(line.s216, line.b15.Free, line.s214.visible_aspect, station_control.b.left_lock.route = TOP_TO_OPEN);    // implies dir. lock
+        s217: SignalController(line.s217, line.b15.Free, line.s214.visible_aspect, station_control.b.left_lock.route = BOTTOM_TO_OPEN); // implies dir. lock
         s218: SignalController(line.s218, line.b18.Free and switch line.w4:
             case Normal:  line.b16.Free
             case Reverse: line.b17.Free
@@ -105,7 +105,7 @@ group line_control:
             case Normal:  line.s216.visible_aspect
             case Reverse: line.s217.visible_aspect
             else RED
-        end, station_control.b.right_lock.OpenToTop or station_control.b.right_lock.OpenToBottom);
+        end, station_control.b.right_lock.route = OPEN_TO_TOP or station_control.b.right_lock.route = OPEN_TO_BOTTOM);
         s219: SignalController(line.s219, line.b19.Free, line.s218.visible_aspect, b19thru23_dir_lock.locked_direction != DIR_RIGHT);
         s220: SignalController(line.s220, line.b20.Free, line.s219.visible_aspect, b19thru23_dir_lock.locked_direction != DIR_RIGHT);
         s221: SignalController(line.s221, line.b21.Free, line.s220.visible_aspect, b19thru23_dir_lock.locked_direction != DIR_RIGHT);
@@ -120,8 +120,8 @@ group line_control:
         s120: SignalController(line.s120, line.b21.Free, line.s121.visible_aspect, b19thru23_dir_lock.locked_direction != DIR_LEFT);
         s119: SignalController(line.s119, line.b20.Free, line.s120.visible_aspect, b19thru23_dir_lock.locked_direction != DIR_LEFT);
         s118: SignalController(line.s118, line.b19.Free, line.s119.visible_aspect, b19thru23_dir_lock.locked_direction != DIR_LEFT);
-        s117: SignalController(line.s117, line.b18.Free, line.s118.visible_aspect, station_control.b.right_lock.BottomToOpen); // implies dir. lock
-        s116: SignalController(line.s116, line.b18.Free, line.s118.visible_aspect, station_control.b.right_lock.TopToOpen);    // implies dir. lock
+        s117: SignalController(line.s117, line.b18.Free, line.s118.visible_aspect, station_control.b.right_lock.route = BOTTOM_TO_OPEN); // implies dir. lock
+        s116: SignalController(line.s116, line.b18.Free, line.s118.visible_aspect, station_control.b.right_lock.route = TOP_TO_OPEN);    // implies dir. lock
         s114: SignalController(line.s114, line.b15.Free and switch line.w3:
             case Normal:  line.b16.Free
             case Reverse: line.b17.Free
@@ -130,13 +130,13 @@ group line_control:
             case Normal:  line.s116.visible_aspect
             case Reverse: line.s117.visible_aspect
             else RED
-        end, station_control.b.left_lock.OpenToTop or station_control.b.left_lock.OpenToBottom);
+        end, station_control.b.left_lock.route = OPEN_TO_TOP or station_control.b.left_lock.route = OPEN_TO_BOTTOM);
         s113: SignalController(line.s113, line.b14.Free, line.s114.visible_aspect, b11thru14_dir_lock.locked_direction != DIR_LEFT);
         s112: SignalController(line.s112, line.b13.Free, line.s113.visible_aspect, b11thru14_dir_lock.locked_direction != DIR_LEFT);
         s111: SignalController(line.s111, line.b12.Free, line.s112.visible_aspect, line.lc.proven_closed and b11thru14_dir_lock.locked_direction != DIR_LEFT);
         s110: SignalController(line.s110, line.b11.Free, line.s111.visible_aspect, b11thru14_dir_lock.locked_direction != DIR_LEFT);
-        s19:  SignalController(line.s19, line.b10.Free, line.s110.visible_aspect, station_control.a.right_lock.BottomToOpen); // implies dir. lock
-        s18:  SignalController(line.s18, line.b10.Free, line.s110.visible_aspect, station_control.a.right_lock.TopToOpen);    // implies dir. lock
+        s19:  SignalController(line.s19, line.b10.Free, line.s110.visible_aspect, station_control.a.right_lock.route = BOTTOM_TO_OPEN); // implies dir. lock
+        s18:  SignalController(line.s18, line.b10.Free, line.s110.visible_aspect, station_control.a.right_lock.route = TOP_TO_OPEN);    // implies dir. lock
         s16:  SignalController(line.s16, line.b7.Free and switch line.w1:
             case Normal:  line.b8.Free
             case Reverse: line.b9.Free
@@ -145,7 +145,7 @@ group line_control:
             case Normal:  line.s18.visible_aspect
             case Reverse: line.s19.visible_aspect
             else RED
-        end, station_control.a.left_lock.OpenToTop or station_control.a.left_lock.OpenToBottom);
+        end, station_control.a.left_lock.route = OPEN_TO_TOP or station_control.a.left_lock.route = OPEN_TO_BOTTOM);
         s15:  SignalController(line.s15, line.b6.Free, line.s16.visible_aspect, b2thru6_dir_lock.locked_direction != DIR_LEFT);
         s14:  SignalController(line.s14, line.b5.Free, line.s15.visible_aspect, b2thru6_dir_lock.locked_direction != DIR_LEFT);
         s13:  SignalController(line.s13, line.b4.Free, line.s14.visible_aspect, b2thru6_dir_lock.locked_direction != DIR_LEFT);
@@ -219,13 +219,13 @@ group station_control:
         left_lock:  StationSideRouteLock();
         right_lock: StationSideRouteLock();
 
-        requirement invariant left_lock.OpenToBottom  => not right_lock.OpenToBottom;
-        requirement invariant right_lock.OpenToBottom => not left_lock.OpenToBottom;
-        requirement invariant left_lock.OpenToTop     => not right_lock.OpenToTop;
-        requirement invariant right_lock.OpenToTop    => not left_lock.OpenToTop;
+        requirement invariant left_lock.route  = OPEN_TO_BOTTOM => right_lock.route != OPEN_TO_BOTTOM;
+        requirement invariant right_lock.route = OPEN_TO_BOTTOM => left_lock.route  != OPEN_TO_BOTTOM;
+        requirement invariant left_lock.route  = OPEN_TO_TOP    => right_lock.route != OPEN_TO_TOP;
+        requirement invariant right_lock.route = OPEN_TO_TOP    => left_lock.route  != OPEN_TO_TOP;
 
-        requirement line.w1.c_release needs left_lock.NoRoute;
-        requirement line.w2.c_release needs right_lock.NoRoute;
+        requirement line.w1.c_release needs left_lock.route  = NO_ROUTE;
+        requirement line.w2.c_release needs right_lock.route = NO_ROUTE;
 
         requirement left_lock.c_set_open_to_top    needs line.w1.Normal;
         requirement left_lock.c_set_top_to_open    needs line.w1.Normal and line_control.b2thru6_dir_lock.locked_direction = DIR_LEFT;
@@ -238,31 +238,31 @@ group station_control:
         requirement right_lock.c_set_bottom_to_open needs line.w2.Reverse and line_control.b11thru14_dir_lock.locked_direction = DIR_RIGHT;
 
         requirement left_lock.c_release needs line.b7.Free;
-        requirement left_lock.c_release needs (left_lock.OpenToTop or left_lock.OpenToBottom) => (line.b6.Free or line.b6.train_stopped);
-        requirement left_lock.c_release needs left_lock.TopToOpen => (line.b8.Free or line.b8.train_stopped);
-        requirement left_lock.c_release needs left_lock.BottomToOpen => (line.b9.Free or line.b9.train_stopped);
+        requirement left_lock.c_release needs (left_lock.route = OPEN_TO_TOP or left_lock.route = OPEN_TO_BOTTOM) => (line.b6.Free or line.b6.train_stopped);
+        requirement left_lock.c_release needs left_lock.route = TOP_TO_OPEN => (line.b8.Free or line.b8.train_stopped);
+        requirement left_lock.c_release needs left_lock.route = BOTTOM_TO_OPEN => (line.b9.Free or line.b9.train_stopped);
         requirement right_lock.c_release needs line.b10.Free;
-        requirement right_lock.c_release needs (right_lock.OpenToTop or right_lock.OpenToBottom) => (line.b11.Free or line.b11.train_stopped);
-        requirement right_lock.c_release needs right_lock.TopToOpen => (line.b8.Free or line.b8.train_stopped);
-        requirement right_lock.c_release needs right_lock.BottomToOpen => (line.b9.Free or line.b9.train_stopped);
+        requirement right_lock.c_release needs (right_lock.route = OPEN_TO_TOP or right_lock.route = OPEN_TO_BOTTOM) => (line.b11.Free or line.b11.train_stopped);
+        requirement right_lock.c_release needs right_lock.route = TOP_TO_OPEN => (line.b8.Free or line.b8.train_stopped);
+        requirement right_lock.c_release needs right_lock.route = BOTTOM_TO_OPEN => (line.b9.Free or line.b9.train_stopped);
 
-        requirement line_control.b2thru6_dir_lock.c_release needs not left_lock.TopToOpen;
-        requirement line_control.b2thru6_dir_lock.c_release needs not left_lock.BottomToOpen;
-        requirement line_control.b11thru14_dir_lock.c_release needs not right_lock.TopToOpen;
-        requirement line_control.b11thru14_dir_lock.c_release needs not right_lock.BottomToOpen;
+        requirement line_control.b2thru6_dir_lock.c_release needs left_lock.route != TOP_TO_OPEN;
+        requirement line_control.b2thru6_dir_lock.c_release needs left_lock.route != BOTTOM_TO_OPEN;
+        requirement line_control.b11thru14_dir_lock.c_release needs right_lock.route != TOP_TO_OPEN;
+        requirement line_control.b11thru14_dir_lock.c_release needs right_lock.route != BOTTOM_TO_OPEN;
     end
 
     group b:
         left_lock:  StationSideRouteLock();
         right_lock: StationSideRouteLock();
 
-        requirement invariant left_lock.OpenToBottom  => not right_lock.OpenToBottom;
-        requirement invariant right_lock.OpenToBottom => not left_lock.OpenToBottom;
-        requirement invariant left_lock.OpenToTop     => not right_lock.OpenToTop;
-        requirement invariant right_lock.OpenToTop    => not left_lock.OpenToTop;
+        requirement invariant left_lock.route  = OPEN_TO_BOTTOM => right_lock.route != OPEN_TO_BOTTOM;
+        requirement invariant right_lock.route = OPEN_TO_BOTTOM => left_lock.route  != OPEN_TO_BOTTOM;
+        requirement invariant left_lock.route  = OPEN_TO_TOP    => right_lock.route != OPEN_TO_TOP;
+        requirement invariant right_lock.route = OPEN_TO_TOP    => left_lock.route  != OPEN_TO_TOP;
 
-        requirement line.w1.c_release needs left_lock.NoRoute;
-        requirement line.w2.c_release needs right_lock.NoRoute;
+        requirement line.w3.c_release needs left_lock.route = NO_ROUTE;
+        requirement line.w4.c_release needs right_lock.route = NO_ROUTE;
 
         requirement left_lock.c_set_open_to_top    needs line.w3.Normal;
         requirement left_lock.c_set_top_to_open    needs line.w3.Normal and line_control.b11thru14_dir_lock.locked_direction = DIR_LEFT;
@@ -275,18 +275,18 @@ group station_control:
         requirement right_lock.c_set_bottom_to_open needs line.w4.Reverse and line_control.b19thru23_dir_lock.locked_direction = DIR_RIGHT;
 
         requirement left_lock.c_release needs line.b15.Free;
-        requirement left_lock.c_release needs (left_lock.OpenToTop or left_lock.OpenToBottom) => (line.b14.Free or line.b14.train_stopped);
-        requirement left_lock.c_release needs left_lock.TopToOpen => (line.b16.Free or line.b16.train_stopped);
-        requirement left_lock.c_release needs left_lock.BottomToOpen => (line.b17.Free or line.b17.train_stopped);
+        requirement left_lock.c_release needs (left_lock.route = OPEN_TO_TOP or left_lock.route = OPEN_TO_BOTTOM) => (line.b14.Free or line.b14.train_stopped);
+        requirement left_lock.c_release needs left_lock.route = TOP_TO_OPEN => (line.b16.Free or line.b16.train_stopped);
+        requirement left_lock.c_release needs left_lock.route = BOTTOM_TO_OPEN => (line.b17.Free or line.b17.train_stopped);
         requirement right_lock.c_release needs line.b18.Free;
-        requirement right_lock.c_release needs (right_lock.OpenToTop or right_lock.OpenToBottom) => (line.b19.Free or line.b19.train_stopped);
-        requirement right_lock.c_release needs right_lock.TopToOpen => (line.b16.Free or line.b16.train_stopped);
-        requirement right_lock.c_release needs right_lock.BottomToOpen => (line.b17.Free or line.b17.train_stopped);
+        requirement right_lock.c_release needs (right_lock.route = OPEN_TO_TOP or right_lock.route = OPEN_TO_BOTTOM) => (line.b19.Free or line.b19.train_stopped);
+        requirement right_lock.c_release needs right_lock.route = TOP_TO_OPEN => (line.b16.Free or line.b16.train_stopped);
+        requirement right_lock.c_release needs right_lock.route = BOTTOM_TO_OPEN => (line.b17.Free or line.b17.train_stopped);
 
-        requirement line_control.b11thru14_dir_lock.c_release needs not left_lock.TopToOpen;
-        requirement line_control.b11thru14_dir_lock.c_release needs not left_lock.BottomToOpen;
-        requirement line_control.b19thru23_dir_lock.c_release needs not right_lock.TopToOpen;
-        requirement line_control.b19thru23_dir_lock.c_release needs not right_lock.BottomToOpen;
+        requirement line_control.b11thru14_dir_lock.c_release needs left_lock.route  != TOP_TO_OPEN;
+        requirement line_control.b11thru14_dir_lock.c_release needs left_lock.route  != BOTTOM_TO_OPEN;
+        requirement line_control.b19thru23_dir_lock.c_release needs right_lock.route != TOP_TO_OPEN;
+        requirement line_control.b19thru23_dir_lock.c_release needs right_lock.route != BOTTOM_TO_OPEN;
     end
 
 end
@@ -306,34 +306,21 @@ requirement def DirectionLocker():
 
 end
 
+enum StationSideRoute = OPEN_TO_TOP, TOP_TO_OPEN, OPEN_TO_BOTTOM, BOTTOM_TO_OPEN, NO_ROUTE;
+
 requirement def StationSideRouteLock():
 
     controllable c_set_open_to_top, c_set_top_to_open, c_set_open_to_bottom, c_set_bottom_to_open, c_release;
 
-    alg bool is_route_set = not NoRoute;
+    disc StationSideRoute route = NO_ROUTE;
 
-    location NoRoute:
+    location:
         initial;
         marked;
-        edge c_set_open_to_top    goto OpenToTop;
-        edge c_set_top_to_open    goto TopToOpen;
-        edge c_set_open_to_bottom goto OpenToBottom;
-        edge c_set_bottom_to_open goto BottomToOpen;
-
-    location OpenToTop:
-        marked;
-        edge c_release goto NoRoute;
-
-    location TopToOpen:
-        marked;
-        edge c_release goto NoRoute;
-
-    location OpenToBottom:
-        marked;
-        edge c_release goto NoRoute;
-
-    location BottomToOpen:
-        marked;
-        edge c_release goto NoRoute;
+        edge c_set_open_to_top    when route  = NO_ROUTE do route := OPEN_TO_TOP;
+        edge c_set_top_to_open    when route  = NO_ROUTE do route := TOP_TO_OPEN;
+        edge c_set_open_to_bottom when route  = NO_ROUTE do route := OPEN_TO_BOTTOM;
+        edge c_set_bottom_to_open when route  = NO_ROUTE do route := BOTTOM_TO_OPEN;
+        edge c_release            when route != NO_ROUTE do route := NO_ROUTE;
 
 end

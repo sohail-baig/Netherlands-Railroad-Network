@@ -158,7 +158,9 @@ group def Train(alg DirectionOfTravel2 initial_dir):
 //     end
 
     alg DirectionOfTravel2 dir = drive.dir;
-    alg bool can_move = not drive.Standing;
+    alg bool can_move    = not drive.Standing; // for the hybrid model
+    alg bool traction_ok = traction.Ok;        // for the simulation
+    alg bool brakes_ok   = brakes.Ok;          // for the simulation
 
 end
 
