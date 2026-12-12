@@ -1,1 +1,52 @@
+svgfile "../line24.svg";
+
 import "controlled_system.cif";
+
+// plant signal_selection:
+//
+//     event int select;
+//     event deselect;
+//     event make_green_fail;
+//
+//     disc int selected_signal_id = 0;
+//
+//     location:
+//         edge select when selected_signal_id = 0;
+//         edge deselect when selected_signal_id != 0 do selected_signal_id := 0;
+//
+// end
+//
+// plant def SelectableSignal(alg int signal_id):
+//
+//     event select_this, select_this_failed;
+//
+//     svgin id "s" + <string>signal_id event select_this;
+//
+//     location NotSelected:
+//         edge select_this goto TryToSelectThis;
+//
+//     location TryToSelectThis:
+//         edge signal_selection.select!signal_id when signal_selection.selected_signal_id = 0 goto ThisSelected;
+//         edge select_this_failed when signal_selection.selected_signal_id != 0 goto NotSelected;
+//
+//     location ThisSelected:
+//         edge signal_selection.deselect goto NotSelected;
+//
+// end
+//
+// plant dummy:
+//     event dummy;
+//     location: edge dummy;
+// end
+//
+// svgin id "make_signal_fail" event
+//     if signal_selection.selected_signal_id = 11:
+//         line.s11.green.u_failed
+//     elif signal_selection.selected_signal_id = 12:
+//         line.s12.green.u_failed
+//     elif signal_selection.selected_signal_id = 13:
+//         line.s13.green.u_failed
+//     else
+//         dummy.dummy
+//     end;
+
