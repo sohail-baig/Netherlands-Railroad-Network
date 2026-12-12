@@ -18,22 +18,25 @@ group def Block():
     input DirectionOfTravel train_dir;
     input int[0..2] train_here;
     input bool offers_train_to_right, offers_train_to_left, is_occupied, is_energized;
+    input int[0..2] train_on_left_id, train_on_right_id;
 end
 
 enum TurnoutPosition = NORMAL, REVERSE, NOT_LOCKED;
 
 group def Turnout():
+    controllable c_release;
+
     input TurnoutPosition pos;
 end
 
 // Senses the train crossing this block's boundaries; the plant decides whether the block may detect it.
-plant def BlockDetector(Block b; alg real start, finish; alg real right_end, left_end):
+plant def BlockDetector(Block b; alg real start, finish; alg bool is_loop_block; alg real left_end, right_end; alg int[1..2] this_train_id; alg bool on_loop_rail):
     location:
         initial;
         marked;
-        edge b.c_train_entered_from_left  when right_end >= start and right_end <= finish;
-        edge b.c_train_entered_from_right when left_end <= finish and left_end >= start;
-        edge b.u_train_left               when left_end >= finish or right_end <= start;
+        edge b.c_train_entered_from_left  when b.train_on_left_id  = this_train_id => (right_end >= start  and right_end <= finish and (is_loop_block => on_loop_rail));
+        edge b.c_train_entered_from_right when b.train_on_right_id = this_train_id => (left_end  <= finish and left_end  >= start  and (is_loop_block => on_loop_rail));
+        edge b.u_train_left               when b.train_here        = this_train_id => (left_end  >= finish or  right_end <= start);
 end
 
 func DirectionOfTravel any_dir(list DirectionOfTravel dirs):
@@ -54,9 +57,56 @@ func bool any_true(list bool values):
     return false;
 end
 
+group def Train():
+    group traction:
+        uncontrollable u_fault, u_repaired;
+    end
+    group brakes:
+        uncontrollable u_fault, u_repaired;
+    end
+    group drive:
+        controllable c_start, c_stop, c_reverse;
+    end
+
+    input DirectionOfTravel2 dir;
+    input bool can_move;
+end
+
+func int head_block_from_next_boundary(DirectionOfTravel2 dir; int next_boundary; bool on_loop_block):
+    return if dir = DIR2_LEFT:
+        if next_boundary < 7:
+            next_boundary + 1
+        elif next_boundary = 7:
+            if on_loop_block: 9 else 8 end
+        elif next_boundary >= 8 and next_boundary < 14:
+            next_boundary + 2
+        elif next_boundary = 14:
+            if on_loop_block: 17 else 16 end
+        elif next_boundary >= 15 and next_boundary < 22:
+            next_boundary + 3
+        else
+            -1
+        end
+    else
+        if next_boundary <= 7:
+            next_boundary
+        elif next_boundary = 8:
+            if on_loop_block: 9 else 8 end
+        elif next_boundary > 8 and next_boundary <= 14:
+            next_boundary + 1
+        elif next_boundary = 15:
+            if on_loop_block: 17 else 16 end
+        elif next_boundary > 15 and next_boundary <= 22:
+            next_boundary + 2
+        else
+            -1
+        end
+    end;
+end
+
 // The train itself: where it is and whether it may move. It reads the blocks' state (signals, power, health) but
 // never takes part in their events, so it does not need to know every block's events.
-plant def Train(alg int[1..2] train_id; alg DirectionOfTravel2 heading_to; alg bool can_move):
+plant def TrainPosition(alg int[1..2] train_id; alg real initial_right_end_pos; alg int[0..22] initial_next_boundary; Train t):
     alg list[24] bool offers_to_right = [
         line.b1.offers_train_to_right,
         line.b2.offers_train_to_right,
@@ -219,6 +269,8 @@ plant def Train(alg int[1..2] train_id; alg DirectionOfTravel2 heading_to; alg b
     alg bool on_loop_block =
         line.b9.train_here = train_id or
         line.b17.train_here = train_id;
+
+    // Not used here, but for the simulation.
     alg bool on_loop_rail =
         (line.b7.train_here = train_id and line.w1.pos = REVERSE) or
         line.b9.train_here = train_id or
@@ -228,62 +280,41 @@ plant def Train(alg int[1..2] train_id; alg DirectionOfTravel2 heading_to; alg b
         (line.b18.train_here = train_id and line.w4.pos = REVERSE);
 
     // The train starts whole in b1, facing the right.
-    cont right_end = 0.9;
+    cont right_end = initial_right_end_pos;
     alg real left_end = right_end - TRAIN_LENGTH;
-    alg real head = if heading_to = DIR2_LEFT: left_end else right_end end;
+    alg real head = if t.dir = DIR2_LEFT: left_end else right_end end;
 
     // The next block boundary in front of the head
-    disc int[0..22] next_boundary = 1;
+    disc int[0..22] next_boundary = initial_next_boundary;
     // Distance [0, 1) to the next block boundary.
-    alg real to_boundary = if heading_to = DIR2_LEFT: head - next_boundary else next_boundary - head end;
+    alg real to_boundary = if t.dir = DIR2_LEFT: head - next_boundary else next_boundary - head end;
 
     // The block the head is in.
-    alg int head_block =
-        if heading_to = DIR2_LEFT:
-            if next_boundary < 7:
-                next_boundary + 1
-            elif next_boundary = 7:
-                if on_loop_block: 9 else 8 end
-            elif next_boundary >= 8 and next_boundary < 14:
-                next_boundary + 2
-            elif next_boundary = 14:
-                if on_loop_block: 17 else 16 end
-            else /* next_boundary >= 15 and next_boundary < 22 */
-                next_boundary + 3
-            end
-        else
-            if next_boundary <= 7:
-                next_boundary
-            elif next_boundary = 8:
-                if on_loop_block: 9 else 8 end
-            elif next_boundary > 8 and next_boundary <= 14:
-                next_boundary + 1
-            elif next_boundary = 15:
-                if on_loop_block: 17 else 16 end
-            else /* next_boundary > 15 and next_boundary <= 22 */
-                next_boundary + 2
-            end
-        end;
+    alg int head_block = head_block_from_next_boundary(t.dir, next_boundary, on_loop_rail);
+    // The block to the right of the block the head is in.
+    alg int right_of_head_block = head_block_from_next_boundary(t.dir, next_boundary + 1, on_loop_rail);
+    alg int left_of_head_block = head_block_from_next_boundary(t.dir, next_boundary - 1, on_loop_rail);
 
     // Same conditions as the plant uses for detecting the train in the next block (signal, health, power).
     alg bool may_cross =
-        if heading_to = DIR2_RIGHT and next_boundary < 22: offers_to_right[head_block - 1] and entry_from_left_ok[head_block]
-        elif heading_to = DIR2_LEFT and next_boundary > 0: offers_to_left[head_block - 1] and entry_from_right_ok[head_block - 2]
+        if t.dir = DIR2_RIGHT and next_boundary < 22: offers_to_right[head_block - 1] and entry_from_left_ok[right_of_head_block - 1]
+        elif t.dir = DIR2_LEFT and next_boundary > 0: offers_to_left[head_block - 1] and entry_from_right_ok[left_of_head_block - 1]
         else false end;
 
     alg bool powered = catenary_ok[head_block - 1];
     // TODO: change entry_to_left/right_ok lists to be lists of Aspects. Every time a signal gets passed, remember its
     // aspect and base the max speed on that.
-    alg real speed = FULL_SPEED * limit[head_block - 1] / 14;
+    //     alg real speed = FULL_SPEED * limit[head_block - 1] / 14;
+    alg real speed = FULL_SPEED;
 
     // The block ahead has already detected the head: the train is crossing and must not stop halfway.
     alg bool crossing =
-        if heading_to = DIR2_RIGHT and next_boundary < 22:  occupied[head_block - 1]
-        elif heading_to = DIR2_LEFT and next_boundary > 0: occupied[head_block - 2] // TODO: proper calculation via boundary -> block mapping
+        if t.dir = DIR2_RIGHT  and next_boundary < 22: occupied[right_of_head_block - 1]
+        elif t.dir = DIR2_LEFT and next_boundary >  0: occupied[left_of_head_block - 1]
         else false end;
 
     // A faulty or unpowered train stops on the spot; otherwise it runs until it reaches a boundary it may not pass.
-    alg bool go = can_move and powered and (may_cross or crossing or to_boundary > STOP_GAP);
+    alg bool go = t.can_move and powered and (may_cross or crossing or to_boundary > STOP_GAP);
 
     location Stopped:
         initial;
@@ -291,15 +322,15 @@ plant def Train(alg int[1..2] train_id; alg DirectionOfTravel2 heading_to; alg b
         equation right_end' = 0.0;
         edge when go goto Running;
         // The driver only stops for good once the train has run up to the end of the station track.
-        edge line.t1.drive.c_stop when to_boundary <= STOP_GAP;
+        edge t.drive.c_stop when to_boundary <= STOP_GAP;
         // Turning round: the head moves to the other end of the train, so the boundary in front changes too.
-        edge line.t1.drive.c_reverse do next_boundary := if dir = DIR_UP: next_boundary - 1 else next_boundary + 1 end;
+        edge t.drive.c_reverse do next_boundary := if t.dir = DIR2_RIGHT: next_boundary - 1 else next_boundary + 1 end;
 
     location Running:
-        equation right_end' = if heading_to = DIR2_LEFT: -speed else speed end;
+        equation right_end' = if t.dir = DIR2_LEFT: -speed else speed end;
         edge when not go goto Stopped;
-        edge when dir = DIR_UP   and head >= next_boundary do next_boundary := next_boundary + 1;
-        edge when dir = DIR_DOWN and head <= next_boundary do next_boundary := next_boundary - 1;
+        edge when t.dir = DIR2_RIGHT and head >= next_boundary do next_boundary := next_boundary + 1;
+        edge when t.dir = DIR2_LEFT  and head <= next_boundary do next_boundary := next_boundary - 1;
 end
 
 group def LevelCrossing():
@@ -330,8 +361,21 @@ group trains:
     t2: Train();
 end
 
+group train_positions:
+    t1: TrainPosition(1,  0.9,  1, trains.t1);
+    t2: TrainPosition(2, 21.1, 21, trains.t2);
+end
+
+group def SignalLamp():
+    uncontrollable u_failed, u_repaired;
+end
+
 group def Signal():
     input Aspect visible_aspect;
+
+    red:    SignalLamp();
+    yellow: SignalLamp();
+    green:  SignalLamp();
 end
 
 group line:
@@ -432,11 +476,34 @@ plant crossing_timer:
         edge line.lc.barriers.u_down, line.lc.barriers.u_up when since >= BARRIER_TIME;
 end
 
-group detectors:
-    b1: BlockDetector(line.b1, 0, 1, train.up_end, train.down_end);
-    b2: BlockDetector(line.b2, 1, 2, train.up_end, train.down_end);
-    b3: BlockDetector(line.b3, 2, 3, train.up_end, train.down_end);
-    b4: BlockDetector(line.b4, 3, 4, train.up_end, train.down_end);
-    b5: BlockDetector(line.b5, 4, 5, train.up_end, train.down_end);
-    b6: BlockDetector(line.b6, 5, 6, train.up_end, train.down_end);
+group def TrainDetectors(TrainPosition pos; alg int[1..2] this_train_id):
+    b1:  BlockDetector(line.b1,   0,  1, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b2:  BlockDetector(line.b2,   1,  2, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b3:  BlockDetector(line.b3,   2,  3, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b4:  BlockDetector(line.b4,   3,  4, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b5:  BlockDetector(line.b5,   4,  5, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b6:  BlockDetector(line.b6,   5,  6, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b7:  BlockDetector(line.b7,   6,  7, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b8:  BlockDetector(line.b8,   7,  8, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b9:  BlockDetector(line.b9,   7,  8, true,  pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b10: BlockDetector(line.b10,  8,  9, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b11: BlockDetector(line.b11,  9, 10, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b12: BlockDetector(line.b12, 10, 11, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b13: BlockDetector(line.b13, 11, 12, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b14: BlockDetector(line.b14, 12, 13, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b15: BlockDetector(line.b15, 13, 14, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b16: BlockDetector(line.b16, 14, 15, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b17: BlockDetector(line.b17, 14, 15, true,  pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b18: BlockDetector(line.b18, 15, 16, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b19: BlockDetector(line.b19, 16, 17, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b20: BlockDetector(line.b20, 17, 18, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b21: BlockDetector(line.b21, 18, 19, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b22: BlockDetector(line.b22, 19, 20, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b23: BlockDetector(line.b23, 20, 21, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+    b24: BlockDetector(line.b24, 21, 22, false, pos.left_end, pos.right_end, this_train_id, pos.on_loop_rail);
+end
+
+group train_detectors:
+    t1: TrainDetectors(train_positions.t1, 1);
+    t2: TrainDetectors(train_positions.t2, 2);
 end

@@ -1,12 +1,25 @@
 from "lib:cif" import *;
 
-cifdatasynth(
-    "requirements.cif",
-    "--exploration-strategy=chaining-workset",
-//     "--forward-reach=yes",
-    "--output=controlled_system.cif",
-    "-t nodes",
+// cifdatasynth(
+//     "requirements.cif",
+//     "--exploration-strategy=chaining-workset",
+//     "--output=controlled_system.cif",
+//     "-t nodes",
+// );
+
+cifmerge(
+    "simulation.cif",
+    "controlled_system.cif",
+    "--output=simulation_merged.cif",
 );
+
+cifsim(
+    "simulation_merged.cif",
+    "--input-mode=svg",
+    "--stateviz=yes",
+    "--frame-rate=30",
+);
+
 //
 // cifsim(
 //     "simulation.cif",

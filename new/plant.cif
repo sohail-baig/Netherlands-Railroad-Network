@@ -1,7 +1,21 @@
 import "signal.cif";
 
 enum DirectionOfTravel = DIR_NONE, DIR_LEFT, DIR_RIGHT;
-// enum Aspect = GREEN, YELLOW, RED;
+enum DirectionOfTravel2 = DIR2_LEFT, DIR2_RIGHT;
+
+func DirectionOfTravel dir_of_dir2(DirectionOfTravel2 dir):
+    return switch dir:
+        case DIR2_LEFT:  DIR_LEFT
+        case DIR2_RIGHT: DIR_RIGHT
+    end;
+end
+
+func DirectionOfTravel2 opposite_dir2(DirectionOfTravel2 dir):
+    return switch dir:
+        case DIR2_LEFT:  DIR2_RIGHT
+        case DIR2_RIGHT: DIR2_LEFT
+    end;
+end
 
 // Which train is on a block; 0 means no train.
 type TrainId = int[0..2];
@@ -20,8 +34,8 @@ plant def Block(alg bool is_energized;
     alg bool train_wholly_here = train_here != 0 and train_on_left_id != train_here and train_on_right_id != train_here;
     alg DirectionOfTravel train_dir = switch train_here:
         case 0: DIR_NONE
-        case 1: train_dirs[t1]
-        case 2: train_dirs[t2]
+        case 1: dir_of_dir2(train_dirs[t1])
+        case 2: dir_of_dir2(train_dirs[t2])
     end;
     alg bool offers_train_to_right = train_wholly_here and train_dir = DIR_RIGHT and is_energized;
     alg bool offers_train_to_left  = train_wholly_here and train_dir = DIR_LEFT  and is_energized;
@@ -76,7 +90,7 @@ end
 
 const int section_count = 10;
 
-group def Train():
+group def Train(alg DirectionOfTravel2 initial_dir):
 
     plant traction:
         uncontrollable u_fault, u_repaired;
@@ -105,40 +119,56 @@ group def Train():
 
     // The driver only stops and turns around at the end of the line (at_buffer: standing at a station, facing the end).
     plant drive:
-        controllable c_move_to_left, c_move_to_right, c_stop;
+        controllable c_start, c_stop, c_reverse;
 
-        alg DirectionOfTravel dir = switch self:
-            case Stopped: DIR_NONE
-            case MovingToLeft: DIR_LEFT
-            case MovingToRight: DIR_RIGHT
-        end;
+        disc DirectionOfTravel2 dir = initial_dir;
 
-        location Stopped:
+        location Standing:
             initial;
             marked;
-            edge c_move_to_left  when traction.Ok and brakes.Ok goto MovingToLeft;
-            edge c_move_to_right when traction.Ok and brakes.Ok goto MovingToRight;
+            edge c_start when traction.Ok and brakes.Ok goto Running;
+            edge c_reverse do dir := opposite_dir2(dir);
             edge brakes.u_fault, traction.u_fault;
 
-        location MovingToLeft:
-            edge c_stop, brakes.u_fault, traction.u_fault goto Stopped;
-
-        location MovingToRight:
-            edge c_stop, brakes.u_fault, traction.u_fault goto Stopped;
+        location Running:
+            edge c_stop, brakes.u_fault, traction.u_fault goto Standing;
     end
 
-    alg DirectionOfTravel dir = drive.dir;
-    alg bool can_move = not drive.Stopped;
+//     plant drive:
+//         controllable c_move_to_left, c_move_to_right, c_stop;
+//
+//         alg DirectionOfTravel dir = switch self:
+//             case Stopped: DIR_NONE
+//             case MovingToLeft: DIR_LEFT
+//             case MovingToRight: DIR_RIGHT
+//         end;
+//
+//         location Stopped:
+//             initial;
+//             marked;
+//             edge c_move_to_left  when traction.Ok and brakes.Ok goto MovingToLeft;
+//             edge c_move_to_right when traction.Ok and brakes.Ok goto MovingToRight;
+//             edge brakes.u_fault, traction.u_fault;
+//
+//         location MovingToLeft:
+//             edge c_stop, brakes.u_fault, traction.u_fault goto Stopped;
+//
+//         location MovingToRight:
+//             edge c_stop, brakes.u_fault, traction.u_fault goto Stopped;
+//     end
+
+    alg DirectionOfTravel2 dir = drive.dir;
+    alg bool can_move = not drive.Standing;
 
 end
 
 
 group trains:
 
-    t1: Train();
-    t2: Train();
+    t1: Train(DIR2_RIGHT);
+    t2: Train(DIR2_LEFT);
 
-    type DirectionOfTravels = tuple(DirectionOfTravel t1, t2);
+    type DirectionOfTravels = tuple(DirectionOfTravel2 t1, t2);
     alg DirectionOfTravels dirs = (t1.dir, t2.dir);
 
 end
@@ -385,77 +415,5 @@ group line:
     // TODO: make split between physical level crossing components and requirements clearer
     // (i.e.: move some stuff to requirements.cif)
     lc: LevelCrossing(b11.train_dir = DIR_RIGHT or b13.train_dir = DIR_LEFT, b12.Occupied);
-
-end
-
-plant def DirectionLocker():
-
-    controllable c_lock_going_to_left, c_lock_going_to_right, c_release;
-
-    location Released:
-        initial;
-        marked;
-        edge c_lock_going_to_left  goto LockedGoingToLeft;
-        edge c_lock_going_to_right goto LockedGoingToRight;
-
-    location LockedGoingToLeft:
-        marked;
-        edge c_release goto Released;
-
-    location LockedGoingToRight:
-        marked;
-        edge c_release goto Released;
-
-end
-
-group line_control:
-    b2thru6_dir_lock: DirectionLocker();
-    b11thru14_dir_lock: DirectionLocker();
-    b19thru23_dir_lock: DirectionLocker();
-end
-
-plant def StationSideRouteLock():
-
-    controllable c_set_open_to_top, c_set_top_to_open, c_set_open_to_bottom, c_set_bottom_to_open, c_release;
-
-    alg bool is_route_set = not NoRoute;
-
-    location NoRoute:
-        initial;
-        marked;
-        edge c_set_open_to_top    goto OpenToTop;
-        edge c_set_top_to_open    goto TopToOpen;
-        edge c_set_open_to_bottom goto OpenToBottom;
-        edge c_set_bottom_to_open goto BottomToOpen;
-
-    location OpenToTop:
-        marked;
-        edge c_release goto NoRoute;
-
-    location TopToOpen:
-        marked;
-        edge c_release goto NoRoute;
-
-    location OpenToBottom:
-        marked;
-        edge c_release goto NoRoute;
-
-    location BottomToOpen:
-        marked;
-        edge c_release goto NoRoute;
-
-end
-
-group station_control:
-
-    group a:
-        left_lock:  StationSideRouteLock();
-        right_lock: StationSideRouteLock();
-    end
-
-    group b:
-        left_lock:  StationSideRouteLock();
-        right_lock: StationSideRouteLock();
-    end
 
 end

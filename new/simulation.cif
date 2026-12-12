@@ -1,6 +1,372 @@
 svgfile "../line24.svg";
 
-import "controlled_system.cif";
+import "hybrid.cif";
+
+func string aspect_svg_color(Aspect a):
+    return switch a:
+        case GREEN: "lime"
+        case YELLOW: "yellow"
+        case RED: "red"
+    end;
+end
+
+func string occupied_svg_color(bool occupied):
+    return if occupied: "yellow" else "lightgray" end;
+end
+
+func string button_bg_from_enabled(bool enabled):
+    return if enabled: "yellow" else "lightgray" end;
+end
+
+func string dir_to_string(DirectionOfTravel dir):
+    return switch dir:
+        case DIR_NONE:  "none"
+        case DIR_LEFT:  "left"
+        case DIR_RIGHT: "right"
+    end;
+end
+
+group def AutomaticSignal():
+    input Aspect aspect;
+end
+
+group def LockableSignal():
+    controllable c_lock, c_reset;
+
+    input Aspect aspect;
+    input bool is_locked;
+end
+
+group def DirectionLocker():
+
+    // Change the permitted direction of travel. Only permitted on blocks where there is no train.
+    // Not performed directly on a single block however, but instead on a whole section.
+    controllable c_lock_going_to_left, c_lock_going_to_right, c_release;
+
+    input DirectionOfTravel locked_direction;
+
+end
+
+func string ok_svg_color(bool ok):
+    return if ok: "lime" else "red" end;
+end
+// Barrier arm angle around its pivot: down, moving, up.
+func string barrier_transform(bool up, down):
+    return "rotate(" + (if down: "0" elif up: "-80" else "-40" end) + ",700,355)";
+end
+
+// Colour of the road where it crosses the track: open, closing/opening, barriers down.
+func string road_color(bool barriers_up, barriers_down, lights_showing):
+    return if barriers_down: "red" elif barriers_up and not lights_showing: "darkgray" else "orange" end;
+end
+
+group def CatenarySection():
+    uncontrollable u_trip;
+    controllable c_reclose;
+
+    input bool energized;
+end
+
+group line_control:
+    b2thru6_dir_lock: DirectionLocker();
+    b11thru14_dir_lock: DirectionLocker();
+    b19thru23_dir_lock: DirectionLocker();
+end
+
+group line:
+
+    cat_b1thru6:   CatenarySection();
+    cat_station_a: CatenarySection();
+    cat_b11thru14: CatenarySection();
+    cat_station_b: CatenarySection();
+    cat_b19thru24: CatenarySection();
+
+    // Faults only happen when clicked: in SVG input mode, events without a button would fire on their own.
+//     svgin id "t1-traction-btn" event if t1.traction_ok: t1.traction.u_fault else t1.traction.u_repaired end;
+//     svgin id "t1-brakes-btn"   event if t1.brakes_ok:   t1.brakes.u_fault   else t1.brakes.u_repaired   end;
+//     svgin id "cat-a-btn"       event if cat_a.energized: cat_a.u_trip else cat_a.c_reclose end;
+//     svgin id "cat-b-btn"       event if cat_b.energized: cat_b.u_trip else cat_b.c_reclose end;
+//
+//     svgout id "t1-traction-btn-bg" attr "fill" value ok_svg_color(t1.traction_ok);
+//     svgout id "t1-brakes-btn-bg"   attr "fill" value ok_svg_color(t1.brakes_ok);
+//     svgout id "cat-a-btn-bg"       attr "fill" value ok_svg_color(cat_a.energized);
+//     svgout id "cat-b-btn-bg"       attr "fill" value ok_svg_color(cat_b.energized);
+//
+//     svgout id "t1-traction-txt" text value if t1.traction_ok: "traction ok" else "traction fault" end;
+//     svgout id "t1-brakes-txt"   text value if t1.brakes_ok:   "brakes ok"   else "brakes applied" end;
+//     svgout id "cat-a-txt"       text value if cat_a.energized: "b1-b3: on" else "b1-b3: off" end;
+//     svgout id "cat-b-txt"       text value if cat_b.energized: "b4-b6: on" else "b4-b6: off" end;
+//
+//     svgin id "lc-lamp-btn"  event if lc.lamp_ok:      lc.lamp.u_fault      else lc.lamp.u_repaired      end;
+//     svgin id "lc-mech-btn"  event if lc.mechanism_ok: lc.mechanism.u_fault else lc.mechanism.u_repaired end;
+//     svgin id "lc-power-btn" event if lc.power_on:     lc.power.u_loss      else lc.power.u_restored     end;
+//
+//     svgout id "lc-lamp-btn-bg"  attr "fill" value ok_svg_color(lc.lamp_ok);
+//     svgout id "lc-mech-btn-bg"  attr "fill" value ok_svg_color(lc.mechanism_ok);
+//     svgout id "lc-power-btn-bg" attr "fill" value ok_svg_color(lc.power_on);
+//
+//     svgout id "lc-lamp-txt"  text value if lc.lamp_ok:      "lamp ok"      else "lamp fault"      end;
+//     svgout id "lc-mech-txt"  text value if lc.mechanism_ok: "barrier ok"   else "barrier fault"   end;
+//     svgout id "lc-power-txt" text value if lc.power_on:     "power on"     else "power lost"      end;
+//
+//     svgout id "lc-light"   attr "fill" value if lc.lights_showing: "red" else "darkgray" end;
+//     svgout id "lc-barrier" attr "transform" value barrier_transform(lc.barriers_up, lc.barriers_down);
+//     svgout id "lc-status"  text value if lc.proven_closed: "proven closed" else "not closed" end;
+//     svgout id "lc-road"    attr "fill" value road_color(lc.barriers_up, lc.barriers_down, lc.lights_showing);
+
+    svgout id "b1-occupied" attr "fill" value occupied_svg_color(b1.is_occupied);
+    svgout id "b2-occupied" attr "fill" value occupied_svg_color(b2.is_occupied);
+    svgout id "b3-occupied" attr "fill" value occupied_svg_color(b3.is_occupied);
+    svgout id "b4-occupied" attr "fill" value occupied_svg_color(b4.is_occupied);
+    svgout id "b5-occupied" attr "fill" value occupied_svg_color(b5.is_occupied);
+    svgout id "b6-occupied" attr "fill" value occupied_svg_color(b6.is_occupied);
+    svgout id "b7-occupied" attr "fill" value occupied_svg_color(b7.is_occupied);
+    svgout id "b8-occupied" attr "fill" value occupied_svg_color(b8.is_occupied);
+    svgout id "b9-occupied" attr "fill" value occupied_svg_color(b9.is_occupied);
+    svgout id "b10-occupied" attr "fill" value occupied_svg_color(b10.is_occupied);
+    svgout id "b11-occupied" attr "fill" value occupied_svg_color(b11.is_occupied);
+    svgout id "b12-occupied" attr "fill" value occupied_svg_color(b12.is_occupied);
+    svgout id "b13-occupied" attr "fill" value occupied_svg_color(b13.is_occupied);
+    svgout id "b14-occupied" attr "fill" value occupied_svg_color(b14.is_occupied);
+    svgout id "b15-occupied" attr "fill" value occupied_svg_color(b15.is_occupied);
+    svgout id "b16-occupied" attr "fill" value occupied_svg_color(b16.is_occupied);
+    svgout id "b17-occupied" attr "fill" value occupied_svg_color(b17.is_occupied);
+    svgout id "b18-occupied" attr "fill" value occupied_svg_color(b18.is_occupied);
+    svgout id "b19-occupied" attr "fill" value occupied_svg_color(b19.is_occupied);
+    svgout id "b20-occupied" attr "fill" value occupied_svg_color(b20.is_occupied);
+    svgout id "b21-occupied" attr "fill" value occupied_svg_color(b21.is_occupied);
+    svgout id "b22-occupied" attr "fill" value occupied_svg_color(b22.is_occupied);
+    svgout id "b23-occupied" attr "fill" value occupied_svg_color(b23.is_occupied);
+    svgout id "b24-occupied" attr "fill" value occupied_svg_color(b24.is_occupied);
+
+    svgout id "s11-aspect" attr "fill" value aspect_svg_color(s11.visible_aspect);
+    svgout id "s12-aspect" attr "fill" value aspect_svg_color(s12.visible_aspect);
+    svgout id "s13-aspect" attr "fill" value aspect_svg_color(s13.visible_aspect);
+    svgout id "s14-aspect" attr "fill" value aspect_svg_color(s14.visible_aspect);
+    svgout id "s15-aspect" attr "fill" value aspect_svg_color(s15.visible_aspect);
+    svgout id "s16-aspect" attr "fill" value aspect_svg_color(s16.visible_aspect);
+    svgout id "s18-aspect" attr "fill" value aspect_svg_color(s18.visible_aspect);
+    svgout id "s19-aspect" attr "fill" value aspect_svg_color(s19.visible_aspect);
+    svgout id "s110-aspect" attr "fill" value aspect_svg_color(s110.visible_aspect);
+    svgout id "s111-aspect" attr "fill" value aspect_svg_color(s111.visible_aspect);
+    svgout id "s112-aspect" attr "fill" value aspect_svg_color(s112.visible_aspect);
+    svgout id "s113-aspect" attr "fill" value aspect_svg_color(s113.visible_aspect);
+    svgout id "s114-aspect" attr "fill" value aspect_svg_color(s114.visible_aspect);
+    svgout id "s116-aspect" attr "fill" value aspect_svg_color(s116.visible_aspect);
+    svgout id "s117-aspect" attr "fill" value aspect_svg_color(s117.visible_aspect);
+    svgout id "s118-aspect" attr "fill" value aspect_svg_color(s118.visible_aspect);
+    svgout id "s119-aspect" attr "fill" value aspect_svg_color(s119.visible_aspect);
+    svgout id "s120-aspect" attr "fill" value aspect_svg_color(s120.visible_aspect);
+    svgout id "s121-aspect" attr "fill" value aspect_svg_color(s121.visible_aspect);
+    svgout id "s122-aspect" attr "fill" value aspect_svg_color(s122.visible_aspect);
+    svgout id "s123-aspect" attr "fill" value aspect_svg_color(s123.visible_aspect);
+
+    svgout id "s21-aspect" attr "fill" value aspect_svg_color(s21.visible_aspect);
+    svgout id "s22-aspect" attr "fill" value aspect_svg_color(s22.visible_aspect);
+    svgout id "s23-aspect" attr "fill" value aspect_svg_color(s23.visible_aspect);
+    svgout id "s24-aspect" attr "fill" value aspect_svg_color(s24.visible_aspect);
+    svgout id "s25-aspect" attr "fill" value aspect_svg_color(s25.visible_aspect);
+    svgout id "s26-aspect" attr "fill" value aspect_svg_color(s26.visible_aspect);
+    svgout id "s28-aspect" attr "fill" value aspect_svg_color(s28.visible_aspect);
+    svgout id "s29-aspect" attr "fill" value aspect_svg_color(s29.visible_aspect);
+    svgout id "s210-aspect" attr "fill" value aspect_svg_color(s210.visible_aspect);
+    svgout id "s211-aspect" attr "fill" value aspect_svg_color(s211.visible_aspect);
+    svgout id "s212-aspect" attr "fill" value aspect_svg_color(s212.visible_aspect);
+    svgout id "s213-aspect" attr "fill" value aspect_svg_color(s213.visible_aspect);
+    svgout id "s214-aspect" attr "fill" value aspect_svg_color(s214.visible_aspect);
+    svgout id "s216-aspect" attr "fill" value aspect_svg_color(s216.visible_aspect);
+    svgout id "s217-aspect" attr "fill" value aspect_svg_color(s217.visible_aspect);
+    svgout id "s218-aspect" attr "fill" value aspect_svg_color(s218.visible_aspect);
+    svgout id "s219-aspect" attr "fill" value aspect_svg_color(s219.visible_aspect);
+    svgout id "s220-aspect" attr "fill" value aspect_svg_color(s220.visible_aspect);
+    svgout id "s221-aspect" attr "fill" value aspect_svg_color(s221.visible_aspect);
+    svgout id "s222-aspect" attr "fill" value aspect_svg_color(s222.visible_aspect);
+    svgout id "s223-aspect" attr "fill" value aspect_svg_color(s223.visible_aspect);
+
+//     svgout id "locked-dir-txt" text value "Locked direction: " + dir_to_string(sdl_open_line.locked_direction);
+
+//     svgin id "s11-aspect" event if s11.is_locked: s11.c_reset else s11.c_lock end;
+//     svgin id "s15-aspect" event if s15.is_locked: s15.c_reset else s15.c_lock end;
+//     svgin id "s21-aspect" event if s21.is_locked: s21.c_reset else s21.c_lock end;
+//     svgin id "s25-aspect" event if s25.is_locked: s25.c_reset else s25.c_lock end;
+
+//     svgin id "dir-release-btn"   event sdl_open_line.c_release_direction;
+//     svgin id "dir-lock-down-btn" event sdl_open_line.c_lock_direction_down;
+//     svgin id "dir-lock-up-btn"   event sdl_open_line.c_lock_direction_up;
+
+//     alg bool dir_lock_changeable =
+//         // All blocks in the section must be free
+//         not b2.is_occupied and
+//         not b3.is_occupied and
+//         not b4.is_occupied and
+//         not b5.is_occupied and
+//         // The departure signals must not be locked to the direction-locked open line
+//         not s11.is_locked and
+//         not s25.is_locked;
+
+//     svgout id "dir-release-btn-bg"   attr "fill" value button_bg_from_enabled(dir_lock_changeable and sdl_open_line.locked_direction != DIR_NONE);
+//     svgout id "dir-lock-down-btn-bg" attr "fill" value button_bg_from_enabled(dir_lock_changeable and sdl_open_line.locked_direction = DIR_NONE);
+//     svgout id "dir-lock-up-btn-bg"   attr "fill" value button_bg_from_enabled(dir_lock_changeable and sdl_open_line.locked_direction = DIR_NONE);
+
+    // Is there any way in CIF to be able to get a boolean value telling you if a certain event could be triggered?
+    //   svgout id "dir-release-btn-bg" attr "fill" value ...
+
+end
+
+group def StationSideRouteLock():
+    controllable c_set_open_to_top, c_set_top_to_open, c_set_open_to_bottom, c_set_bottom_to_open, c_release;
+end
+
+group station_control:
+
+    group a:
+        left_lock:  StationSideRouteLock();
+        right_lock: StationSideRouteLock();
+    end
+
+    group b:
+        left_lock:  StationSideRouteLock();
+        right_lock: StationSideRouteLock();
+    end
+
+end
+
+group todo:
+
+    plant def ForbidCatenaryFailure(CatenarySection c):
+        location:
+            initial;
+            marked;
+            edge c.u_trip when false;
+    end
+
+    plant def ForbidTurnoutRelease(Turnout t):
+        location:
+            initial;
+            marked;
+            edge t.c_release when false;
+    end
+
+    group line_failure:
+        cat_b1thru6:   ForbidCatenaryFailure(line.cat_b1thru6);
+        cat_station_a: ForbidCatenaryFailure(line.cat_station_a);
+        cat_b11thru14: ForbidCatenaryFailure(line.cat_b11thru14);
+        cat_station_b: ForbidCatenaryFailure(line.cat_station_b);
+        cat_b19thru24: ForbidCatenaryFailure(line.cat_b19thru24);
+
+        w1: ForbidTurnoutRelease(line.w1);
+        w2: ForbidTurnoutRelease(line.w2);
+        w3: ForbidTurnoutRelease(line.w3);
+        w4: ForbidTurnoutRelease(line.w4);
+    end
+
+    plant def ForbidStationSideRouteLockRelease(StationSideRouteLock l):
+        location:
+            initial;
+            marked;
+            edge l.c_release when false;
+    end
+
+    plant def ForbidDirectionLockRelease(DirectionLocker l):
+        location:
+            initial;
+            marked;
+            edge l.c_release when false;
+    end
+
+    group route_locking:
+        group a:
+            left_lock:  ForbidStationSideRouteLockRelease(station_control.a.left_lock);
+            right_lock: ForbidStationSideRouteLockRelease(station_control.a.right_lock);
+        end
+        group b:
+            left_lock:  ForbidStationSideRouteLockRelease(station_control.b.left_lock);
+            right_lock: ForbidStationSideRouteLockRelease(station_control.b.right_lock);
+        end
+
+        b2thru6_dir_lock: ForbidDirectionLockRelease(line_control.b2thru6_dir_lock);
+        b11thru14_dir_lock: ForbidDirectionLockRelease(line_control.b11thru14_dir_lock);
+        b19thru23_dir_lock: ForbidDirectionLockRelease(line_control.b19thru23_dir_lock);
+    end
+
+    plant def ForbidComponentFailure(Train t):
+        location:
+            initial;
+            marked;
+            edge t.traction.u_fault when false;
+            edge t.brakes.u_fault when false;
+    end
+
+    group train_failure:
+        t1: ForbidComponentFailure(trains.t1);
+        t2: ForbidComponentFailure(trains.t2);
+    end
+
+    plant def ForbidLampFailure(Signal s):
+        location:
+            initial;
+            marked;
+            edge s.red.u_failed when false;
+            edge s.yellow.u_failed when false;
+            edge s.green.u_failed when false;
+    end
+
+    group signal_failure:
+        s11:  ForbidLampFailure(line.s11);
+        s12:  ForbidLampFailure(line.s12);
+        s13:  ForbidLampFailure(line.s13);
+        s14:  ForbidLampFailure(line.s14);
+        s15:  ForbidLampFailure(line.s15);
+        s16:  ForbidLampFailure(line.s16);
+        s18:  ForbidLampFailure(line.s18);
+        s19:  ForbidLampFailure(line.s19);
+        s110: ForbidLampFailure(line.s110);
+        s111: ForbidLampFailure(line.s111);
+        s112: ForbidLampFailure(line.s112);
+        s113: ForbidLampFailure(line.s113);
+        s114: ForbidLampFailure(line.s114);
+        s116: ForbidLampFailure(line.s116);
+        s117: ForbidLampFailure(line.s117);
+        s118: ForbidLampFailure(line.s118);
+        s119: ForbidLampFailure(line.s119);
+        s120: ForbidLampFailure(line.s120);
+        s121: ForbidLampFailure(line.s121);
+        s122: ForbidLampFailure(line.s122);
+        s123: ForbidLampFailure(line.s123);
+
+        s21:  ForbidLampFailure(line.s21);
+        s22:  ForbidLampFailure(line.s22);
+        s23:  ForbidLampFailure(line.s23);
+        s24:  ForbidLampFailure(line.s24);
+        s25:  ForbidLampFailure(line.s25);
+        s26:  ForbidLampFailure(line.s26);
+        s28:  ForbidLampFailure(line.s28);
+        s29:  ForbidLampFailure(line.s29);
+        s210: ForbidLampFailure(line.s210);
+        s211: ForbidLampFailure(line.s211);
+        s212: ForbidLampFailure(line.s212);
+        s213: ForbidLampFailure(line.s213);
+        s214: ForbidLampFailure(line.s214);
+        s216: ForbidLampFailure(line.s216);
+        s217: ForbidLampFailure(line.s217);
+        s218: ForbidLampFailure(line.s218);
+        s219: ForbidLampFailure(line.s219);
+        s220: ForbidLampFailure(line.s220);
+        s221: ForbidLampFailure(line.s221);
+        s222: ForbidLampFailure(line.s222);
+        s223: ForbidLampFailure(line.s223);
+    end
+
+    plant level_crossing:
+        location:
+            initial;
+            marked;
+            edge line.lc.lamp.u_fault when false;
+            edge line.lc.mechanism.u_fault when false;
+            edge line.lc.power.u_loss when false;
+    end
+
+end
 
 // plant signal_selection:
 //
