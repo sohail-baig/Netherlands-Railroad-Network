@@ -2,20 +2,38 @@ import "plant.cif";
 
 group def SignalController(Signal phys; alg bool free; alg Aspect next_visible; alg bool enabled):
 
-    alg Aspect visible_aspect = phys.visible_aspect;
-    alg Aspect desired_aspect = phys.desired_aspect;
+    alg Aspect desired_aspect =
+        if free and enabled:
+            if next_visible = RED:
+                YELLOW
+            else
+                GREEN
+            end
+        else
+            RED
+        end;
 
-    requirement free and enabled disables phys.control.c_red;
-    requirement phys.control.c_yellow needs free;
-    requirement phys.control.c_green  needs free;
-    requirement phys.control.c_yellow needs enabled;
-    requirement phys.control.c_green  needs enabled;
-    requirement phys.control.c_yellow needs next_visible  = RED;
-    requirement phys.control.c_green  needs next_visible != RED;
+    // At most one lamp should be on at the same time.
+    requirement invariant phys.red.On    => not phys.yellow.On and not phys.green.On;
+    requirement invariant phys.yellow.On => not phys.red.On    and not phys.green.On;
+    requirement invariant phys.green.On  => not phys.red.On    and not phys.yellow.On;
+
+    alg bool red_should_be_on    = desired_aspect = RED    or (desired_aspect = YELLOW and phys.yellow.Failed) or (desired_aspect = GREEN and phys.green.Failed and phys.yellow.Failed);
+    alg bool yellow_should_be_on = desired_aspect = YELLOW or (desired_aspect = GREEN  and phys.green.Failed);
+    alg bool green_should_be_on  = desired_aspect = GREEN;
+
+    // Not using state invariants here (e.g. requirement invariant red.On => red_should_be_on):
+    // that makes it impossible to request a new desired state (because there is no desired state 'off').
+    requirement phys.red.c_on     needs     red_should_be_on;
+    requirement phys.yellow.c_on  needs     yellow_should_be_on;
+    requirement phys.green.c_on   needs     green_should_be_on;
+    requirement phys.red.c_off    needs not red_should_be_on;
+    requirement phys.yellow.c_off needs not yellow_should_be_on;
+    requirement phys.green.c_off  needs not green_should_be_on;
 
 end
 
-group def TurnoutController(Turnout phys; TrackSection sec; DirectionLocker locker):
+group def TurnoutController(Turnout phys; Block sec; DirectionLocker locker):
 
     requirement locker.c_release needs sec.Free;
 
@@ -52,82 +70,82 @@ group line_control:
 
     group to_left:
         s21:  SignalController(line.s21,  line.b1.Free, RED,                true);
-        s22:  SignalController(line.s22,  line.b2.Free, s21.visible_aspect, not b2thru6_dir_lock.LockedGoingToRight);
-        s23:  SignalController(line.s23,  line.b3.Free, s22.visible_aspect, not b2thru6_dir_lock.LockedGoingToRight);
-        s24:  SignalController(line.s24,  line.b4.Free, s23.visible_aspect, not b2thru6_dir_lock.LockedGoingToRight);
-        s25:  SignalController(line.s25,  line.b5.Free, s24.visible_aspect, not b2thru6_dir_lock.LockedGoingToRight);
-        s26:  SignalController(line.s26,  line.b6.Free, s25.visible_aspect, not b2thru6_dir_lock.LockedGoingToRight);
-        s28:  SignalController(line.s28,  line.b7.Free, s26.visible_aspect, station_control.a.left_lock.TopToOpen);    // implies dir. lock
-        s29:  SignalController(line.s29,  line.b7.Free, s26.visible_aspect, station_control.a.left_lock.BottomToOpen); // implies dir. lock
+        s22:  SignalController(line.s22,  line.b2.Free, line.s21.visible_aspect, not b2thru6_dir_lock.LockedGoingToRight);
+        s23:  SignalController(line.s23,  line.b3.Free, line.s22.visible_aspect, not b2thru6_dir_lock.LockedGoingToRight);
+        s24:  SignalController(line.s24,  line.b4.Free, line.s23.visible_aspect, not b2thru6_dir_lock.LockedGoingToRight);
+        s25:  SignalController(line.s25,  line.b5.Free, line.s24.visible_aspect, not b2thru6_dir_lock.LockedGoingToRight);
+        s26:  SignalController(line.s26,  line.b6.Free, line.s25.visible_aspect, not b2thru6_dir_lock.LockedGoingToRight);
+        s28:  SignalController(line.s28,  line.b7.Free, line.s26.visible_aspect, station_control.a.left_lock.TopToOpen);    // implies dir. lock
+        s29:  SignalController(line.s29,  line.b7.Free, line.s26.visible_aspect, station_control.a.left_lock.BottomToOpen); // implies dir. lock
         s210: SignalController(line.s210, line.b10.Free and switch line.w2:
             case Normal:  line.b8.Free
             case Reverse: line.b9.Free
             else false
         end, switch line.w2:
-            case Normal:  s28.visible_aspect
-            case Reverse: s29.visible_aspect
+            case Normal:  line.s28.visible_aspect
+            case Reverse: line.s29.visible_aspect
             else RED
         end, station_control.a.right_lock.OpenToTop or station_control.a.right_lock.OpenToBottom);
-        s211: SignalController(line.s211, line.b11.Free, s210.visible_aspect, not b11thru14_dir_lock.LockedGoingToRight);
-        s212: SignalController(line.s212, line.b12.Free, s211.visible_aspect, line.lc.proven_closed and not b11thru14_dir_lock.LockedGoingToRight);
-        s213: SignalController(line.s213, line.b13.Free, s212.visible_aspect, not b11thru14_dir_lock.LockedGoingToRight);
-        s214: SignalController(line.s214, line.b14.Free, s213.visible_aspect, not b11thru14_dir_lock.LockedGoingToRight);
-        s216: SignalController(line.s216, line.b15.Free, s214.visible_aspect, station_control.b.left_lock.TopToOpen);    // implies dir. lock
-        s217: SignalController(line.s217, line.b15.Free, s214.visible_aspect, station_control.b.left_lock.BottomToOpen); // implies dir. lock
+        s211: SignalController(line.s211, line.b11.Free, line.s210.visible_aspect, not b11thru14_dir_lock.LockedGoingToRight);
+        s212: SignalController(line.s212, line.b12.Free, line.s211.visible_aspect, line.lc.proven_closed and not b11thru14_dir_lock.LockedGoingToRight);
+        s213: SignalController(line.s213, line.b13.Free, line.s212.visible_aspect, not b11thru14_dir_lock.LockedGoingToRight);
+        s214: SignalController(line.s214, line.b14.Free, line.s213.visible_aspect, not b11thru14_dir_lock.LockedGoingToRight);
+        s216: SignalController(line.s216, line.b15.Free, line.s214.visible_aspect, station_control.b.left_lock.TopToOpen);    // implies dir. lock
+        s217: SignalController(line.s217, line.b15.Free, line.s214.visible_aspect, station_control.b.left_lock.BottomToOpen); // implies dir. lock
         s218: SignalController(line.s218, line.b18.Free and switch line.w4:
             case Normal:  line.b16.Free
             case Reverse: line.b17.Free
             else false
         end, switch line.w4:
-            case Normal:  s216.visible_aspect
-            case Reverse: s217.visible_aspect
+            case Normal:  line.s216.visible_aspect
+            case Reverse: line.s217.visible_aspect
             else RED
         end, station_control.b.right_lock.OpenToTop or station_control.b.right_lock.OpenToBottom);
-        s219: SignalController(line.s219, line.b19.Free, s218.visible_aspect, not b19thru23_dir_lock.LockedGoingToRight);
-        s220: SignalController(line.s220, line.b20.Free, s219.visible_aspect, not b19thru23_dir_lock.LockedGoingToRight);
-        s221: SignalController(line.s221, line.b21.Free, s221.visible_aspect, not b19thru23_dir_lock.LockedGoingToRight);
-        s222: SignalController(line.s222, line.b22.Free, s222.visible_aspect, not b19thru23_dir_lock.LockedGoingToRight);
-        s223: SignalController(line.s223, line.b23.Free, s223.visible_aspect, b19thru23_dir_lock.LockedGoingToLeft);
+        s219: SignalController(line.s219, line.b19.Free, line.s218.visible_aspect, not b19thru23_dir_lock.LockedGoingToRight);
+        s220: SignalController(line.s220, line.b20.Free, line.s219.visible_aspect, not b19thru23_dir_lock.LockedGoingToRight);
+        s221: SignalController(line.s221, line.b21.Free, line.s221.visible_aspect, not b19thru23_dir_lock.LockedGoingToRight);
+        s222: SignalController(line.s222, line.b22.Free, line.s222.visible_aspect, not b19thru23_dir_lock.LockedGoingToRight);
+        s223: SignalController(line.s223, line.b23.Free, line.s223.visible_aspect, b19thru23_dir_lock.LockedGoingToLeft);
     end
 
     group to_right:
         s123: SignalController(line.s123, line.b24.Free, RED, true);
-        s122: SignalController(line.s122, line.b23.Free, s123.visible_aspect, not b19thru23_dir_lock.LockedGoingToLeft);
-        s121: SignalController(line.s121, line.b22.Free, s122.visible_aspect, not b19thru23_dir_lock.LockedGoingToLeft);
-        s120: SignalController(line.s120, line.b21.Free, s121.visible_aspect, not b19thru23_dir_lock.LockedGoingToLeft);
-        s119: SignalController(line.s119, line.b20.Free, s120.visible_aspect, not b19thru23_dir_lock.LockedGoingToLeft);
-        s118: SignalController(line.s118, line.b19.Free, s119.visible_aspect, not b19thru23_dir_lock.LockedGoingToLeft);
-        s117: SignalController(line.s117, line.b18.Free, s118.visible_aspect, station_control.b.right_lock.BottomToOpen); // implies dir. lock
-        s116: SignalController(line.s116, line.b18.Free, s118.visible_aspect, station_control.b.right_lock.TopToOpen);    // implies dir. lock
+        s122: SignalController(line.s122, line.b23.Free, line.s123.visible_aspect, not b19thru23_dir_lock.LockedGoingToLeft);
+        s121: SignalController(line.s121, line.b22.Free, line.s122.visible_aspect, not b19thru23_dir_lock.LockedGoingToLeft);
+        s120: SignalController(line.s120, line.b21.Free, line.s121.visible_aspect, not b19thru23_dir_lock.LockedGoingToLeft);
+        s119: SignalController(line.s119, line.b20.Free, line.s120.visible_aspect, not b19thru23_dir_lock.LockedGoingToLeft);
+        s118: SignalController(line.s118, line.b19.Free, line.s119.visible_aspect, not b19thru23_dir_lock.LockedGoingToLeft);
+        s117: SignalController(line.s117, line.b18.Free, line.s118.visible_aspect, station_control.b.right_lock.BottomToOpen); // implies dir. lock
+        s116: SignalController(line.s116, line.b18.Free, line.s118.visible_aspect, station_control.b.right_lock.TopToOpen);    // implies dir. lock
         s114: SignalController(line.s114, line.b15.Free and switch line.w3:
             case Normal:  line.b16.Free
             case Reverse: line.b17.Free
             else false
         end, switch line.w3:
-            case Normal:  s116.visible_aspect
-            case Reverse: s117.visible_aspect
+            case Normal:  line.s116.visible_aspect
+            case Reverse: line.s117.visible_aspect
             else RED
         end, station_control.b.left_lock.OpenToTop or station_control.b.left_lock.OpenToBottom);
-        s113: SignalController(line.s113, line.b14.Free, s114.visible_aspect, not b11thru14_dir_lock.LockedGoingToLeft);
-        s112: SignalController(line.s112, line.b13.Free, s113.visible_aspect, not b11thru14_dir_lock.LockedGoingToLeft);
-        s111: SignalController(line.s111, line.b12.Free, s112.visible_aspect, line.lc.proven_closed and not b11thru14_dir_lock.LockedGoingToLeft);
-        s110: SignalController(line.s110, line.b11.Free, s111.visible_aspect, not b11thru14_dir_lock.LockedGoingToLeft);
-        s19:  SignalController(line.s19, line.b10.Free, s110.visible_aspect, station_control.a.right_lock.BottomToOpen); // implies dir. lock
-        s18:  SignalController(line.s18, line.b10.Free, s110.visible_aspect, station_control.a.right_lock.TopToOpen);    // implies dir. lock
+        s113: SignalController(line.s113, line.b14.Free, line.s114.visible_aspect, not b11thru14_dir_lock.LockedGoingToLeft);
+        s112: SignalController(line.s112, line.b13.Free, line.s113.visible_aspect, not b11thru14_dir_lock.LockedGoingToLeft);
+        s111: SignalController(line.s111, line.b12.Free, line.s112.visible_aspect, line.lc.proven_closed and not b11thru14_dir_lock.LockedGoingToLeft);
+        s110: SignalController(line.s110, line.b11.Free, line.s111.visible_aspect, not b11thru14_dir_lock.LockedGoingToLeft);
+        s19:  SignalController(line.s19, line.b10.Free, line.s110.visible_aspect, station_control.a.right_lock.BottomToOpen); // implies dir. lock
+        s18:  SignalController(line.s18, line.b10.Free, line.s110.visible_aspect, station_control.a.right_lock.TopToOpen);    // implies dir. lock
         s16:  SignalController(line.s16, line.b7.Free and switch line.w1:
             case Normal:  line.b8.Free
             case Reverse: line.b9.Free
             else false
         end, switch line.w1:
-            case Normal:  s18.visible_aspect
-            case Reverse: s19.visible_aspect
+            case Normal:  line.s18.visible_aspect
+            case Reverse: line.s19.visible_aspect
             else RED
         end, station_control.a.left_lock.OpenToTop or station_control.a.left_lock.OpenToBottom);
-        s15:  SignalController(line.s15, line.b6.Free, s16.visible_aspect, not b2thru6_dir_lock.LockedGoingToLeft);
-        s14:  SignalController(line.s14, line.b5.Free, s15.visible_aspect, not b2thru6_dir_lock.LockedGoingToLeft);
-        s13:  SignalController(line.s13, line.b4.Free, s14.visible_aspect, not b2thru6_dir_lock.LockedGoingToLeft);
-        s12:  SignalController(line.s12, line.b3.Free, s13.visible_aspect, not b2thru6_dir_lock.LockedGoingToLeft);
-        s11:  SignalController(line.s11, line.b2.Free, s12.visible_aspect, b2thru6_dir_lock.LockedGoingToRight);
+        s15:  SignalController(line.s15, line.b6.Free, line.s16.visible_aspect, not b2thru6_dir_lock.LockedGoingToLeft);
+        s14:  SignalController(line.s14, line.b5.Free, line.s15.visible_aspect, not b2thru6_dir_lock.LockedGoingToLeft);
+        s13:  SignalController(line.s13, line.b4.Free, line.s14.visible_aspect, not b2thru6_dir_lock.LockedGoingToLeft);
+        s12:  SignalController(line.s12, line.b3.Free, line.s13.visible_aspect, not b2thru6_dir_lock.LockedGoingToLeft);
+        s11:  SignalController(line.s11, line.b2.Free, line.s12.visible_aspect, b2thru6_dir_lock.LockedGoingToRight);
     end
 end
 
