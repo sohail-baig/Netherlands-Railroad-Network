@@ -80,8 +80,13 @@ group line_control:
         s24:  SignalController(line.s24,  line.b4.Free, line.s23.visible_aspect, b2thru6_dir_lock.locked_direction != DIR_RIGHT);
         s25:  SignalController(line.s25,  line.b5.Free, line.s24.visible_aspect, b2thru6_dir_lock.locked_direction != DIR_RIGHT);
         s26:  SignalController(line.s26,  line.b6.Free, line.s25.visible_aspect, b2thru6_dir_lock.locked_direction != DIR_RIGHT);
-        s28:  SignalController(line.s28,  line.b7.Free, line.s26.visible_aspect, station_control.a.left_lock.route = TOP_TO_OPEN);    // implies dir. lock
-        s29:  SignalController(line.s29,  line.b7.Free, line.s26.visible_aspect, station_control.a.left_lock.route = BOTTOM_TO_OPEN); // implies dir. lock
+        // Regarding s28 and s29:
+        //   We require the section to the left of station A to be free, to make sure that the train going to the
+        //   left (in the direction of b1) does not get eventually get stuck because there is a train in b1.
+        //   (We do not have to additionally check b7, because that is exactly the section that these signals guard).
+        alg bool free_to_left_of_station_a = line.b1.Free and line.b2.Free and line.b3.Free and line.b4.Free and line.b5.Free and line.b6.Free;
+        s28:  SignalController(line.s28,  line.b7.Free, line.s26.visible_aspect, free_to_left_of_station_a and station_control.a.left_lock.route = TOP_TO_OPEN);    // implies dir. lock
+        s29:  SignalController(line.s29,  line.b7.Free, line.s26.visible_aspect, free_to_left_of_station_a and station_control.a.left_lock.route = BOTTOM_TO_OPEN); // implies dir. lock
         s210: SignalController(line.s210, line.b10.Free and switch line.w2:
             case Normal:  line.b8.Free
             case Reverse: line.b9.Free
@@ -120,8 +125,13 @@ group line_control:
         s120: SignalController(line.s120, line.b21.Free, line.s121.visible_aspect, b19thru23_dir_lock.locked_direction != DIR_LEFT);
         s119: SignalController(line.s119, line.b20.Free, line.s120.visible_aspect, b19thru23_dir_lock.locked_direction != DIR_LEFT);
         s118: SignalController(line.s118, line.b19.Free, line.s119.visible_aspect, b19thru23_dir_lock.locked_direction != DIR_LEFT);
-        s117: SignalController(line.s117, line.b18.Free, line.s118.visible_aspect, station_control.b.right_lock.route = BOTTOM_TO_OPEN); // implies dir. lock
-        s116: SignalController(line.s116, line.b18.Free, line.s118.visible_aspect, station_control.b.right_lock.route = TOP_TO_OPEN);    // implies dir. lock
+        // Regarding s116 and s117:
+        //   We require the section to the right of station B to be free, to make sure that the train going to the
+        //   right (in the direction of b24) does not get eventually get stuck because there is a train in b24.
+        //   (We do not have to additionally check b18, because that is exactly the section that these signals guard).
+        alg bool free_to_right_of_station_b = line.b19.Free and line.b20.Free and line.b21.Free and line.b22.Free and line.b23.Free and line.b24.Free;
+        s117: SignalController(line.s117, line.b18.Free, line.s118.visible_aspect, free_to_right_of_station_b and station_control.b.right_lock.route = BOTTOM_TO_OPEN); // implies dir. lock
+        s116: SignalController(line.s116, line.b18.Free, line.s118.visible_aspect, free_to_right_of_station_b and station_control.b.right_lock.route = TOP_TO_OPEN);    // implies dir. lock
         s114: SignalController(line.s114, line.b15.Free and switch line.w3:
             case Normal:  line.b16.Free
             case Reverse: line.b17.Free
@@ -237,11 +247,11 @@ group station_control:
         requirement right_lock.c_set_open_to_bottom needs line.w2.Reverse;
         requirement right_lock.c_set_bottom_to_open needs line.w2.Reverse and line_control.b11thru14_dir_lock.locked_direction = DIR_RIGHT;
 
-        requirement left_lock.c_release needs line.b7.Free;
+        requirement left_lock.c_release needs line.b7.Free; // the turnout
         requirement left_lock.c_release needs (left_lock.route = OPEN_TO_TOP or left_lock.route = OPEN_TO_BOTTOM) => (line.b6.Free or line.b6.train_stopped);
-        requirement left_lock.c_release needs left_lock.route = TOP_TO_OPEN => (line.b8.Free or line.b8.train_stopped);
-        requirement left_lock.c_release needs left_lock.route = BOTTOM_TO_OPEN => (line.b9.Free or line.b9.train_stopped);
-        requirement right_lock.c_release needs line.b10.Free;
+        requirement left_lock.c_release needs left_lock.route = TOP_TO_OPEN => (line.b8.Free or line.b8.train_stopped or line.s28.visible_aspect = RED);
+        requirement left_lock.c_release needs left_lock.route = BOTTOM_TO_OPEN => (line.b9.Free or line.b9.train_stopped or line.s29.visible_aspect = RED);
+        requirement right_lock.c_release needs line.b10.Free; // the turnout
         requirement right_lock.c_release needs (right_lock.route = OPEN_TO_TOP or right_lock.route = OPEN_TO_BOTTOM) => (line.b11.Free or line.b11.train_stopped);
         requirement right_lock.c_release needs right_lock.route = TOP_TO_OPEN => (line.b8.Free or line.b8.train_stopped);
         requirement right_lock.c_release needs right_lock.route = BOTTOM_TO_OPEN => (line.b9.Free or line.b9.train_stopped);
@@ -274,14 +284,14 @@ group station_control:
         requirement right_lock.c_set_open_to_bottom needs line.w4.Reverse;
         requirement right_lock.c_set_bottom_to_open needs line.w4.Reverse and line_control.b19thru23_dir_lock.locked_direction = DIR_RIGHT;
 
-        requirement left_lock.c_release needs line.b15.Free;
+        requirement left_lock.c_release needs line.b15.Free; // the turnout
         requirement left_lock.c_release needs (left_lock.route = OPEN_TO_TOP or left_lock.route = OPEN_TO_BOTTOM) => (line.b14.Free or line.b14.train_stopped);
         requirement left_lock.c_release needs left_lock.route = TOP_TO_OPEN => (line.b16.Free or line.b16.train_stopped);
         requirement left_lock.c_release needs left_lock.route = BOTTOM_TO_OPEN => (line.b17.Free or line.b17.train_stopped);
-        requirement right_lock.c_release needs line.b18.Free;
+        requirement right_lock.c_release needs line.b18.Free; // the turnout
         requirement right_lock.c_release needs (right_lock.route = OPEN_TO_TOP or right_lock.route = OPEN_TO_BOTTOM) => (line.b19.Free or line.b19.train_stopped);
-        requirement right_lock.c_release needs right_lock.route = TOP_TO_OPEN => (line.b16.Free or line.b16.train_stopped);
-        requirement right_lock.c_release needs right_lock.route = BOTTOM_TO_OPEN => (line.b17.Free or line.b17.train_stopped);
+        requirement right_lock.c_release needs right_lock.route = TOP_TO_OPEN => (line.b16.Free or line.b16.train_stopped or line.s116.visible_aspect = RED);
+        requirement right_lock.c_release needs right_lock.route = BOTTOM_TO_OPEN => (line.b17.Free or line.b17.train_stopped or line.s117.visible_aspect = RED);
 
         requirement line_control.b11thru14_dir_lock.c_release needs left_lock.route  != TOP_TO_OPEN;
         requirement line_control.b11thru14_dir_lock.c_release needs left_lock.route  != BOTTOM_TO_OPEN;
