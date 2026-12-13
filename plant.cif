@@ -1,86 +1,95 @@
-enum BlockSide = BS_UP, BS_DOWN;
-enum DirectionOfTravel = DIR_NONE, DIR_UP, DIR_DOWN;
 enum Aspect = GREEN, YELLOW, RED;
-enum SwitchPosition = SW_NORMAL, SW_REVERSE, SW_BETWEEN, SW_UNKNOWN;
+enum DirectionOfTravel = DIR_NONE, DIR_LEFT, DIR_RIGHT;
+enum DirectionOfTravel2 = DIR2_LEFT, DIR2_RIGHT;
 
-// The maximum speed
-type Speed = int[0..14];
-
-// Which train is on a block; 0 means no train. Only train 1 exists for now.
-type TrainId = int[0..1];
-
-// User controlled: permitted direction of travel
-// Algebraic: usual maximum speed for this track section
-// Algebraic: next section (relative to direction of travel) is free
-// Permitted direction of travel may only be altered if
-
-// Cf. Dutch railway code (Regeling spoorverkeer), appendix 4.2.1 (main signals), Nr. 212a (yellow light).
-func Speed target_speed_from_next_max(Speed next_max):
-    return max(4, next_max);
-end
-
-// When coming from the DOWN side of a block, we are traveling to the UP side, and conversely.
-func DirectionOfTravel dir_from_block_side(BlockSide s):
-    return switch s:
-        case BS_UP: DIR_DOWN
-        case BS_DOWN: DIR_UP
+func DirectionOfTravel dir_of_dir2(DirectionOfTravel2 dir):
+    return switch dir:
+        case DIR2_LEFT:  DIR_LEFT
+        case DIR2_RIGHT: DIR_RIGHT
     end;
 end
 
-plant def SectionalDirectionLocking():
+func DirectionOfTravel2 opposite_dir2(DirectionOfTravel2 dir):
+    return switch dir:
+        case DIR2_LEFT:  DIR2_RIGHT
+        case DIR2_RIGHT: DIR2_LEFT
+    end;
+end
 
-    // Change the permitted direction of travel. Only permitted on blocks where there is no train.
-    // Not performed directly on a single block however, but instead on a whole section.
-    controllable c_lock_direction_up, c_lock_direction_down, c_release_direction; // should these events actually be controllable?
+// Which train is on a block; 0 means no train.
+type TrainId = int[0..2];
 
-    alg DirectionOfTravel locked_direction =
-        switch self:
-            case Released: DIR_NONE
-            case LockedUp: DIR_UP
-            case LockedDown: DIR_DOWN
-        end;
+type TrainPositionInfo = tuple(bool wholly_there; DirectionOfTravel dir);
 
-    location Released:
-        initial;
+plant def Block(alg bool is_energized;
+                alg trains.DirectionOfTravels train_dirs;
+                alg TrainId initial_train_id, train_on_left_id, train_on_right_id;
+                alg bool left_offers_train, right_offers_train):
+
+    controllable c_train_entered_from_left, c_train_entered_from_right;
+    uncontrollable u_train_left;
+
+    disc TrainId train_here = initial_train_id;
+    alg bool train_wholly_here = train_here != 0 and train_on_left_id != train_here and train_on_right_id != train_here;
+    alg DirectionOfTravel train_dir = switch train_here:
+        case 0: DIR_NONE
+        case 1: dir_of_dir2(train_dirs[t1])
+        case 2: dir_of_dir2(train_dirs[t2])
+    end;
+    alg bool offers_train_to_right = train_wholly_here and train_dir = DIR_RIGHT and is_energized;
+    alg bool offers_train_to_left  = train_wholly_here and train_dir = DIR_LEFT  and is_energized;
+    alg bool train_stopped         = train_dir = DIR_NONE;
+    alg bool is_occupied           = Occupied;  // for the hybrid model
+
+    location Free:
+        initial train_here = 0;
         marked;
-        edge c_lock_direction_up goto LockedUp;
-        edge c_lock_direction_down goto LockedDown;
 
-    location LockedUp:
-        edge c_release_direction goto Released;
+        edge c_train_entered_from_left  when left_offers_train  do train_here := train_on_left_id  goto Occupied;
+        edge c_train_entered_from_right when right_offers_train do train_here := train_on_right_id goto Occupied;
 
-    location LockedDown:
-        edge c_release_direction goto Released;
+    location Occupied:
+        initial train_here != 0;
+        marked;
+
+        edge u_train_left when train_on_right_id = train_here and train_dir = DIR_RIGHT do train_here := 0 goto Free;
+        edge u_train_left when train_on_left_id  = train_here and train_dir = DIR_LEFT  do train_here := 0 goto Free;
+
+    // Should be implied by the plant.
+    plant invariant Free <=> train_here = 0;
 
 end
 
-// Permissive through track section.
-//
-// Every track section has three associated speeds:
-// - The maximum entrance speed; no train may enter the section with a higher speed than this.
-//   If this is zero, then the section may (obviously) not be entered. Always lower than the internal maximum speed.
-// - The internal maximum speed; no train in the section may ride the track at a speed exceeding it, not even when
-//   entering the track.
-// - The target maximum speed: before the next track section (and hence its signal), the train should have decelerated
-//   to at most this speed, to prevent exceeding the next track section's absolute maximum speed or running a red light.
-//   Always lower than the internal maximum speed.
-//
-// Each section has one associated default maximum speed (entrance and internal). It is also parameterized with the
-// live maximum entrance speeds of the two adjacent track sections (which it uses to calculate the target maximum
-// speed).
-//
-//           travel direction UP
-//     DOWN >===================> UP
-//          ^
-//          \_ max entrance speed from DOWN
-//
-//          travel direction DOWN
-//     DOWN <===================< UP
-//                              ^
-// max entrance speed from UP _/
-//
-// The train itself only knows its health and what the driver wants. Where it is, is known by the blocks.
-group def Train(alg bool at_buffer; alg DirectionOfTravel initial_dir):
+enum TurnoutPosition = NORMAL, REVERSE, NOT_LOCKED;
+
+plant def Turnout():
+
+    controllable c_release, c_reverse, c_normal;
+
+    alg TurnoutPosition pos = switch self:
+        case Normal:   NORMAL
+        case Reverse:  REVERSE
+        case Released: NOT_LOCKED
+    end;
+
+    location Normal:
+        initial;
+        marked;
+        edge c_release goto Released;
+
+    location Reverse:
+        marked;
+        edge c_release goto Released;
+
+    location Released:
+        edge c_reverse goto Reverse;
+        edge c_normal  goto Normal;
+
+end
+
+const int section_count = 10;
+
+group def Train(alg DirectionOfTravel2 initial_dir):
 
     plant traction:
         uncontrollable u_fault, u_repaired;
@@ -111,23 +120,57 @@ group def Train(alg bool at_buffer; alg DirectionOfTravel initial_dir):
     plant drive:
         controllable c_start, c_stop, c_reverse;
 
-        disc DirectionOfTravel dir = initial_dir;
+        disc DirectionOfTravel2 dir = initial_dir;
 
         location Standing:
             initial;
             marked;
-            edge c_start when traction.Ok and brakes.Ok and not at_buffer goto Running;
-            edge c_reverse when at_buffer do dir := if dir = DIR_UP: DIR_DOWN else DIR_UP end;
+            edge c_start when traction.Ok and brakes.Ok goto Running;
+            edge c_reverse do dir := opposite_dir2(dir);
+            edge brakes.u_fault, traction.u_fault;
 
         location Running:
-            edge c_stop when at_buffer goto Standing;
+            edge c_stop, brakes.u_fault, traction.u_fault goto Standing;
     end
 
-    alg DirectionOfTravel dir = drive.dir;
-    alg bool traction_ok = traction.Ok;
-    alg bool brakes_ok = brakes.Ok;
-    alg bool ready = traction_ok and brakes_ok;
-    alg bool can_move = drive.Running and ready;
+//     plant drive:
+//         controllable c_move_to_left, c_move_to_right, c_stop;
+//
+//         alg DirectionOfTravel dir = switch self:
+//             case Stopped: DIR_NONE
+//             case MovingToLeft: DIR_LEFT
+//             case MovingToRight: DIR_RIGHT
+//         end;
+//
+//         location Stopped:
+//             initial;
+//             marked;
+//             edge c_move_to_left  when traction.Ok and brakes.Ok goto MovingToLeft;
+//             edge c_move_to_right when traction.Ok and brakes.Ok goto MovingToRight;
+//             edge brakes.u_fault, traction.u_fault;
+//
+//         location MovingToLeft:
+//             edge c_stop, brakes.u_fault, traction.u_fault goto Stopped;
+//
+//         location MovingToRight:
+//             edge c_stop, brakes.u_fault, traction.u_fault goto Stopped;
+//     end
+
+    alg DirectionOfTravel2 dir = drive.dir;
+    alg bool can_move    = not drive.Standing; // for the hybrid model
+    alg bool traction_ok = traction.Ok;        // for the simulation
+    alg bool brakes_ok   = brakes.Ok;          // for the simulation
+
+end
+
+
+group trains:
+
+    t1: Train(DIR2_RIGHT);
+    t2: Train(DIR2_LEFT);
+
+    type DirectionOfTravels = tuple(DirectionOfTravel2 t1, t2);
+    alg DirectionOfTravels dirs = (t1.dir, t2.dir);
 
 end
 
@@ -145,344 +188,6 @@ plant def CatenarySection():
 
     location Tripped:
         edge c_reclose goto Energized;
-end
-
-// The block knows which train is on it, and moves that train to a neighbouring block. The neighbours' state comes in as
-// parameters; at the ends of the line these are constants. A train covers at most two blocks: it first enters the next
-// block and only then leaves the previous one.
-//
-// entry_up_ok / entry_down_ok: the signal guarding entry into this block (travelling up / down) does not show red.
-// They are passed as pass_max_speed > 0 rather than aspect != RED, as synthesis cannot handle the function calls in aspect.
-// COMMENT(Rutger): what about not using aspect != RED? I changed it and it seems to be fine with synthesis.
-plant def Block(alg Speed default_max_speed; SectionalDirectionLocking s; Train t1;
-                alg TrainId down_occupant, up_occupant; alg bool down_offers_up, up_offers_down;
-                alg bool entry_up_ok, entry_down_ok; alg bool catenary_ok;
-                alg TrainId initial_occupant; alg bool terminus):
-
-    uncontrollable u_train_entered_from_up, u_train_entered_from_down, u_train_left;
-
-    disc TrainId occupant = initial_occupant;
-
-    alg Speed internal_max_speed = default_max_speed;
-
-    alg DirectionOfTravel locked_direction = s.locked_direction;
-
-    alg bool is_occupied = Occupied;
-
-    // A second train would add an "or occupant = 2 and t2..." term here.
-    alg DirectionOfTravel train_dir = if occupant = 1: t1.dir else DIR_NONE end;
-    alg bool train_ready  = occupant = 1 and t1.ready;
-    alg bool train_moving = occupant = 1 and t1.can_move;
-
-    // The train is entirely within this block, so it may move on (if it has power here).
-    alg bool whole       = occupant != 0 and down_occupant != occupant and up_occupant != occupant;
-    alg bool offers_up   = whole and train_dir = DIR_UP   and train_moving and catenary_ok;
-    alg bool offers_down = whole and train_dir = DIR_DOWN and train_moving and catenary_ok;
-
-    location Free:
-        initial initial_occupant = 0;
-        marked;
-        edge u_train_entered_from_down when down_offers_up and entry_up_ok   do occupant := down_occupant goto Occupied;
-        edge u_train_entered_from_up   when up_offers_down and entry_down_ok do occupant := up_occupant   goto Occupied;
-        // When should we allow the direction to be changed?
-        edge s.c_lock_direction_up, s.c_lock_direction_down, s.c_release_direction;
-
-    // A train standing at a station is a fine place to end up; one stuck on the open line is not.
-    location Occupied:
-        initial initial_occupant != 0;
-        marked terminus;
-        // The tail leaves once the head is in the next block.
-        edge u_train_left when train_moving and
-                               (train_dir = DIR_UP and up_occupant = occupant or
-                                train_dir = DIR_DOWN and down_occupant = occupant)
-                          do occupant := 0 goto Free;
-
-end
-
-plant def Turnout(Block stem; Block normal_leg; Block reverse_leg):
-
-    // Controller-driven: request a route, or release the current one.
-    controllable
-        c_route_normal,     // reserve the normal route
-        c_route_reverse,    // reserve the reverse route
-        c_release_route;    // drop the current route reservation
-
-    uncontrollable
-        u_switch_motion_complete,   // points have finished travelling
-        u_drive_failure,            // motor failure
-        u_detection_failure,        // position detector failure
-        u_lock_failure,             // point lock failure
-        u_power_failure,            // loss of traction/control supply
-        u_maintenance_complete;     // fault has been repaired
-
-
-    alg bool is_free = stem.Free;
-
-    // SW_BETWEEN covers the transient
-    // moving states; SW_UNKNOWN covers every fault.  The stable-states
-
-    alg SwitchPosition position =
-        switch self:
-            case Normal:             SW_NORMAL
-            case NormalRouteLocked:  SW_NORMAL
-            case MovingToReverse:    SW_BETWEEN
-            case MovingToNormal:     SW_BETWEEN
-            case Reverse:            SW_REVERSE
-            case ReverseRouteLocked: SW_REVERSE
-            case FailedDrive:        SW_UNKNOWN
-            case FailedDetection:    SW_UNKNOWN
-            case FailedLock:         SW_UNKNOWN
-            case FailedPower:        SW_UNKNOWN
-        end;
-
-    alg bool is_moving    = MovingToReverse or MovingToNormal;
-
-    // True while a route (in either direction) is reserved.
-    // Useful for interlocking rules like "only one route at a time".
-    alg bool route_locked = NormalRouteLocked or MovingToReverse
-                          or ReverseRouteLocked or MovingToNormal;
-
-    // True while the points are mechanically locked in a settled position.
-    // a route may be reserved while the points are still in transit (MovingTo).
-    alg bool point_locked = Normal or NormalRouteLocked
-                          or Reverse or ReverseRouteLocked;
-
-
-    alg bool normal_detected  = Normal or NormalRouteLocked;
-    alg bool reverse_detected = Reverse or ReverseRouteLocked;
-    alg bool is_detected      = normal_detected or reverse_detected;
-    alg bool normal_route_proved  = NormalRouteLocked  and normal_detected  and point_locked;
-    alg bool reverse_route_proved = ReverseRouteLocked and reverse_detected and point_locked;
-
-    alg bool is_failed       = FailedDrive or FailedDetection or FailedLock or FailedPower;
-    alg bool route_available = normal_route_proved or reverse_route_proved;
-
-
-    location Normal:
-        initial;
-        marked;
-        edge c_route_reverse when is_free goto MovingToReverse;
-
-        // Any fault collapses the proof; go straight to the fault state.
-        edge u_drive_failure     goto FailedDrive;
-        edge u_detection_failure goto FailedDetection;
-        edge u_lock_failure      goto FailedLock;
-        edge u_power_failure     goto FailedPower;
-
-    // -----------------------------------------------------------------------
-    // Normal position, route reserved and proved
-    // -----------------------------------------------------------------------
-
-    location NormalRouteLocked: marked;
-        // Releasing the route is only permitted when the points are clear
-        // of traffic  otherwise we would unlock under a train.
-        edge c_release_route when is_free goto Normal;
-
-        edge u_drive_failure     goto FailedDrive;
-        edge u_detection_failure goto FailedDetection;
-        edge u_lock_failure      goto FailedLock;
-        edge u_power_failure     goto FailedPower;
-
-    // -----------------------------------------------------------------------
-    // The route is reserved, but no position proof exists yet.
-    // -----------------------------------------------------------------------
-
-    location MovingToReverse:
-        edge u_switch_motion_complete goto ReverseRouteLocked;
-        edge u_drive_failure     goto FailedDrive;
-        edge u_detection_failure goto FailedDetection;
-        edge u_lock_failure      goto FailedLock;
-        edge u_power_failure     goto FailedPower;
-
-    // -----------------------------------------------------------------------
-    // Reverse position, route reserved and proved
-    // -----------------------------------------------------------------------
-
-    location ReverseRouteLocked:
-        marked;
-        edge c_release_route when is_free goto Reverse;
-        edge u_drive_failure     goto FailedDrive;
-        edge u_detection_failure goto FailedDetection;
-        edge u_lock_failure      goto FailedLock;
-        edge u_power_failure     goto FailedPower;
-
-    // -----------------------------------------------------------------------
-    // Reverse position, no route reserved
-    // -----------------------------------------------------------------------
-
-    location Reverse: marked;
-        // Re-reserve reverse in place.
-        edge c_route_reverse when is_free goto ReverseRouteLocked;
-        // Request normal: reserve the reverse route and start throwing.
-        edge c_route_normal  when is_free goto MovingToNormal;
-
-        edge u_drive_failure     goto FailedDrive;
-        edge u_detection_failure goto FailedDetection;
-        edge u_lock_failure      goto FailedLock;
-        edge u_power_failure     goto FailedPower;
-
-    // -----------------------------------------------------------------------
-    // Transient: travelling from Reverse to Normal
-    // -----------------------------------------------------------------------
-
-    location MovingToNormal:
-        edge u_switch_motion_complete goto NormalRouteLocked;
-
-        edge u_drive_failure     goto FailedDrive;
-        edge u_detection_failure goto FailedDetection;
-        edge u_lock_failure      goto FailedLock;
-        edge u_power_failure     goto FailedPower;
-
-    // -----------------------------------------------------------------------
-    // Failure states
-    //
-    // All four behave identically: nothing works until maintenance, and
-    // maintenance is only permitted when the points are clear of traffic
-    // -----------------------------------------------------------------------
-
-    location FailedDrive:
-        edge u_maintenance_complete when is_free goto Normal;
-
-    location FailedDetection:
-        edge u_maintenance_complete when is_free goto Normal;
-
-    location FailedLock:
-        edge u_maintenance_complete when is_free goto Normal;
-
-    location FailedPower:
-        edge u_maintenance_complete when is_free goto Normal;
-
-end
-
-// ---------------------------------------------------------------------------
-// Station grouping
-// ---------------------------------------------------------------------------
-
-group def StationTrack(Block b; alg bool is_platform):
-    alg bool    is_free          = b.Free;
-    alg bool    is_platform_free = is_platform and b.Free;
-    alg bool    is_occupied      = b.Occupied;
-    alg bool    train_ready      = b.train_ready;
-    alg bool    train_whole      = b.whole;
-    alg TrainId occupant         = b.occupant;
-end
-
-group def Station(Block p1; Block p2):
-    t1: StationTrack(p1, true);
-    t2: StationTrack(p2, true);
-
-    alg bool has_free_platform = t1.is_platform_free or t2.is_platform_free;
-    alg bool both_free         = t1.is_platform_free and t2.is_platform_free;
-    alg bool is_occupied       = t1.is_occupied or t2.is_occupied;
-    alg bool has_ready_train   = t1.train_ready or t2.train_ready;
-end
-
-
-group def StationInterlocking(Turnout sw; Block stem; Block through; Block siding;
-                              DepartureSignal siding_entry):
-
-    requirement siding_entry.c_lock needs sw.reverse_route_proved;
-    requirement sw.c_route_normal  needs sw.is_free;
-    requirement sw.c_route_reverse needs sw.is_free;
-    requirement sw.c_release_route needs sw.is_free;
-    requirement sw.c_release_route needs not through.Occupied;
-    requirement sw.c_release_route needs not siding.Occupied;
-
-end
-
-func Aspect aspect_from_pass_and_target_speed(Speed pass_max_speed, target_max_speed):
-    return if pass_max_speed = 0:
-        RED
-    else
-        if target_max_speed <= 4: YELLOW
-            else GREEN
-        end
-    end;
-end
-
-// crossing_ok: false while a level crossing in this block is not proven closed (the signal then covers the crossing).
-group def AutomaticSignal(Block b; alg BlockSide side; alg Speed entrance_into_next_max_speed; alg bool crossing_ok):
-
-    // The maximum speed that the block may be entered / the signal may be passed with (equivalent notions in our case).
-    alg Speed pass_max_speed =
-        if (b.locked_direction = DIR_NONE or b.locked_direction = dir_from_block_side(side)) and b.Free and crossing_ok:
-            b.internal_max_speed else 0 end;
-
-    // Does _not_ correspond to what the signal at the start of the block shows!
-    alg Speed target_max_speed =
-        min(b.internal_max_speed, target_speed_from_next_max(entrance_into_next_max_speed));
-
-    alg Aspect aspect = aspect_from_pass_and_target_speed(pass_max_speed, target_max_speed);
-
-end
-
-plant def DepartureSignal(Block b; SectionalDirectionLocking s; alg BlockSide side; alg Speed entrance_into_next_max_speed):
-
-    controllable c_lock, c_reset;
-
-    // Can we perhaps otherwise identify them? Or access the SectionalDirectionLocking via the block?
-    requirement invariant b.locked_direction = s.locked_direction;
-    requirement invariant Locked => b.Free;
-
-    // The maximum speed that the block may be entered / the signal may be passed with (equivalent notions in our case).
-    alg Speed pass_max_speed =
-        if Locked and b.Free: b.internal_max_speed else 0 end;
-
-    // Does _not_ correspond to what the signal at the start of the block shows!
-    alg Speed target_max_speed =
-        min(b.internal_max_speed, target_speed_from_next_max(entrance_into_next_max_speed));
-
-    alg Aspect aspect = aspect_from_pass_and_target_speed(pass_max_speed, target_max_speed);
-
-    alg bool is_locked = Locked;
-
-    location Reset:
-        initial;
-        marked;
-        edge s.c_lock_direction_up, s.c_lock_direction_down goto Lockable;
-        edge b.u_train_entered_from_up, b.u_train_entered_from_down;
-
-    location Lockable:
-        edge s.c_release_direction goto Reset;
-        edge c_lock when s.locked_direction = dir_from_block_side(side) goto Locked;
-        edge b.u_train_entered_from_up, b.u_train_entered_from_down;
-
-    location Locked:
-        edge c_reset goto Lockable;
-        edge b.u_train_entered_from_up, b.u_train_entered_from_down goto Lockable; // go to released state after the train has departed
-
-end
-
-plant def FinalSignal(Block b):
-
-    controllable c_lock, c_reset;
-
-    // The maximum speed that the block may be entered / the signal may be passed with (equivalent notions in our case).
-    alg Speed pass_max_speed = if Locked: b.internal_max_speed else 0 end;
-
-    // Does _not_ correspond to what the signal at the start of the block shows!
-    alg Speed target_max_speed = b.internal_max_speed;
-
-    alg bool is_locked = Locked;
-
-    alg Aspect aspect =
-        switch self:
-            case Reset: RED
-            case Locked: YELLOW
-        end;
-
-    location Reset:
-        initial;
-        marked;
-        edge c_lock when not b.Occupied goto Locked;
-        edge b.u_train_entered_from_up, b.u_train_entered_from_down; // TODO: necessary?
-
-    location Locked:
-        edge c_reset, b.u_train_entered_from_up, b.u_train_entered_from_down goto Reset;
-
-    requirement invariant b.internal_max_speed = 4;
-    requirement invariant Locked => b.Free;
-
 end
 
 // AHOB: automatic level crossing with lights and half barriers. It closes for a train heading towards it (approaching)
@@ -533,11 +238,11 @@ group def LevelCrossing(alg bool approaching, on_crossing):
 
         location Off:
             initial;
-            marked;
             edge c_on goto Flashing;
             edge power.u_loss goto Flashing;
 
         location Flashing:
+            marked;
             edge c_off goto Off;
             edge power.u_loss;
     end
@@ -549,7 +254,6 @@ group def LevelCrossing(alg bool approaching, on_crossing):
 
         location Up:
             initial;
-            marked;
             edge c_lower goto Lowering;
             edge power.u_loss goto Down;
 
@@ -558,6 +262,7 @@ group def LevelCrossing(alg bool approaching, on_crossing):
             edge power.u_loss goto Down;
 
         location Down:
+            marked;
             edge c_raise when power.On goto Raising;
             edge power.u_loss;
 
@@ -583,75 +288,173 @@ group def LevelCrossing(alg bool approaching, on_crossing):
 
 end
 
-//  open line =========== normal
-//               \\
-//                \====== reverse
-//
-// group def AbstractTurnout(alg Speed pass_speed_normal_signal, pass_speed_reverse_signal, pass_speed_open_signal):
-//
-//     enum Position = NORMAL, REVERSE;
-//
-//     alg Position position = NORMAL;
-//
-//     alg Speed pass_speed_from_normal_track  =
-//         if position = NORMAL: pass_speed_open_signal else 0 end;
-//     alg Speed pass_speed_from_reverse_track =
-//         if position = REVERSE: pass_speed_open_signal else 0 end;
-//     alg Speed pass_speed_from_open_track =
-//         if position = NORMAL: pass_speed_normal_signal else pass_speed_reverse_signal end;
-//
-//     // Related components:
-//     //   Signal on normal side
-//     //   Signal on reverse side
-//     //   Signal on open line (rename this)
-//
-// end
+plant def SignalLamp():
+
+    controllable c_on, c_off;
+    uncontrollable u_failed, u_repaired;
+
+    alg bool failed = Failed;
+
+    location Off:
+        initial;
+        marked;
+        edge c_on goto On;
+        edge u_failed goto Failed;
+
+    location On:
+        edge c_off goto Off;
+        edge u_failed goto Failed;
+
+    location Failed:
+        edge u_repaired goto Off;
+
+end
+
+group def Signal():
+
+    red:     SignalLamp();
+    yellow:  SignalLamp();
+    green:   SignalLamp();
+
+    alg bool any_lamp_on = red.On or yellow.On or green.On;
+    alg Aspect visible_aspect =
+        if green.On and not yellow.On and not red.On:
+            GREEN
+        elif yellow.On and not green.On and not red.On:
+            YELLOW
+        else
+            RED
+        end;
+
+end
 
 group line:
 
-    sdl_final_down: SectionalDirectionLocking();
-    sdl_open_line: SectionalDirectionLocking();
-    sdl_final_up: SectionalDirectionLocking();
+    // TODO: Faycel's turnouts
 
-    // Both SDLs for the final sections (i.e. consisting of those blocks that are not part of the open line) are unused.
-    // We want to make sure that the simulation does not keep frantically locking their directions.
-    requirement invariant sdl_final_down.Released;
-    requirement invariant sdl_final_up.Released;
+    cat_b1thru6:   CatenarySection();
+    cat_station_a: CatenarySection();
+    cat_b11thru14: CatenarySection();
+    cat_station_b: CatenarySection();
+    cat_b19thru24: CatenarySection();
 
-    // Train 1 starts at the down station, facing up.
-    t1: Train(b1.whole and b1.train_dir = DIR_DOWN or b6.whole and b6.train_dir = DIR_UP, DIR_UP);
+    // TrackSection parameters:
+    //   (a) what directions the trains are driving in
+    //   (b) the ID of the train which is present on this section at the start of the model
+    //   (c) the ID of the train in the section to the left of this section
+    //   (d) the ID of the train in the section to the right of this section
+    //   (e) whether a train might arrive from the section to the left
+    //   (f) whether a train might arrive from the section to the right
+    b1:  Block(cat_b1thru6.Energized, trains.dirs, 1, 0, b2.train_here, false, b2.offers_train_to_left);
+    b2:  Block(cat_b1thru6.Energized, trains.dirs, 0, b1.train_here, b3.train_here, b1.offers_train_to_right, b3.offers_train_to_left);
+    b3:  Block(cat_b1thru6.Energized, trains.dirs, 0, b2.train_here, b4.train_here, b2.offers_train_to_right, b4.offers_train_to_left);
+    b4:  Block(cat_b1thru6.Energized, trains.dirs, 0, b3.train_here, b5.train_here, b3.offers_train_to_right, b5.offers_train_to_left);
+    b5:  Block(cat_b1thru6.Energized, trains.dirs, 0, b4.train_here, b6.train_here, b4.offers_train_to_right, b6.offers_train_to_left);
+    b6:  Block(cat_b1thru6.Energized, trains.dirs, 0, b5.train_here, if w1.pos = NOT_LOCKED: 0 else b7.train_here end, b5.offers_train_to_right, w1.pos != NOT_LOCKED and b7.offers_train_to_left);
+    b7:  Block(cat_station_a.Energized, trains.dirs, 0,
+            b6.train_here,
+            switch w1.pos: case NORMAL: b8.train_here case REVERSE: b9.train_here else 0 end,
+            b6.offers_train_to_right,
+            switch w1.pos: case NORMAL: b8.offers_train_to_left case REVERSE: b9.offers_train_to_left else false end);
+    b8:  Block(cat_station_a.Energized, trains.dirs, 0,
+            if w1.pos = NORMAL: b7.train_here else 0 end,
+            if w2.pos = NORMAL: b10.train_here else 0 end,
+            w1.pos = NORMAL and b7.offers_train_to_right,
+            w2.pos = NORMAL and b10.offers_train_to_left);
+    b9:  Block(cat_station_a.Energized, trains.dirs, 0,
+            if w1.pos = REVERSE: b7.train_here else 0 end,
+            if w2.pos = REVERSE: b10.train_here else 0 end,
+            w1.pos = REVERSE and b7.offers_train_to_right,
+            w2.pos = REVERSE and b10.offers_train_to_left);
+    b10: Block(cat_station_a.Energized, trains.dirs, 0,
+            switch w2.pos: case NORMAL: b8.train_here case REVERSE: b9.train_here else 0 end,
+            b11.train_here,
+            switch w2.pos: case NORMAL: b8.offers_train_to_right case REVERSE: b9.offers_train_to_right else false end,
+            b11.offers_train_to_left);
+    b11: Block(cat_b11thru14.Energized, trains.dirs, 0, if w2.pos = NOT_LOCKED: 0 else b10.train_here end, b12.train_here, w2.pos != NOT_LOCKED and b10.offers_train_to_right, b12.offers_train_to_left);
+    b12: Block(cat_b11thru14.Energized, trains.dirs, 0, b11.train_here, b13.train_here, b11.offers_train_to_right, b13.offers_train_to_left);
+    b13: Block(cat_b11thru14.Energized, trains.dirs, 0, b12.train_here, b14.train_here, b12.offers_train_to_right, b14.offers_train_to_left);
+    b14: Block(cat_b11thru14.Energized, trains.dirs, 0, b13.train_here, if w3.pos = NOT_LOCKED: 0 else b15.train_here end, b13.offers_train_to_right, w3.pos != NOT_LOCKED and b15.offers_train_to_left);
+    b15: Block(cat_station_b.Energized, trains.dirs, 0,
+            b14.train_here,
+            switch w3.pos: case NORMAL: b16.train_here case REVERSE: b17.train_here else 0 end,
+            b14.offers_train_to_right,
+            switch w3.pos: case NORMAL: b16.offers_train_to_left case REVERSE: b17.offers_train_to_left else false end);
+    b16: Block(cat_station_b.Energized, trains.dirs, 0,
+            if w3.pos = NORMAL: b15.train_here else 0 end,
+            if w4.pos = NORMAL: b18.train_here else 0 end,
+            w3.pos = NORMAL and b15.offers_train_to_right,
+            w4.pos = NORMAL and b18.offers_train_to_left);
+    b17: Block(cat_station_b.Energized, trains.dirs, 0,
+            if w3.pos = REVERSE: b15.train_here else 0 end,
+            if w4.pos = REVERSE: b18.train_here else 0 end,
+            w3.pos = REVERSE and b15.offers_train_to_right,
+            w4.pos = REVERSE and b18.offers_train_to_left);
+    b18: Block(cat_station_b.Energized, trains.dirs, 0,
+            switch w4.pos: case NORMAL: b16.train_here case REVERSE: b17.train_here else 0 end,
+            b19.train_here,
+            switch w4.pos: case NORMAL: b16.offers_train_to_right case REVERSE: b17.offers_train_to_right else false end,
+            b19.offers_train_to_left);
+    b19: Block(cat_b19thru24.Energized, trains.dirs, 0, if w4.pos = NOT_LOCKED: 0 else b18.train_here end, b20.train_here, w4.pos != NOT_LOCKED and b18.offers_train_to_right, b20.offers_train_to_left);
+    b20: Block(cat_b19thru24.Energized, trains.dirs, 0, b19.train_here, b21.train_here, b19.offers_train_to_right, b21.offers_train_to_left);
+    b21: Block(cat_b19thru24.Energized, trains.dirs, 0, b20.train_here, b22.train_here, b20.offers_train_to_right, b22.offers_train_to_left);
+    b22: Block(cat_b19thru24.Energized, trains.dirs, 0, b21.train_here, b23.train_here, b21.offers_train_to_right, b23.offers_train_to_left);
+    b23: Block(cat_b19thru24.Energized, trains.dirs, 0, b22.train_here, b24.train_here, b22.offers_train_to_right, b24.offers_train_to_left);
+    b24: Block(cat_b19thru24.Energized, trains.dirs, 2, b23.train_here, 0, b23.offers_train_to_right, false);
 
-    // Two overhead-line sections: b1-b3 and b4-b6.
-    cat_a: CatenarySection();
-    cat_b: CatenarySection();
+    w1: Turnout();
+    w2: Turnout();
+    w3: Turnout();
+    w4: Turnout();
 
-    //                                 _______________________   ____________________________   ___________________________________
-    //                                /    down neighbour     \ /        up neighbour        \ /     entry signals (up, down)      \
-    b1: Block(4,  sdl_final_down, t1, 0,           b2.occupant, false,         b2.offers_down, false,             s21.aspect != RED, cat_a.energized, 1, true);
-    b2: Block(14, sdl_open_line,  t1, b1.occupant, b3.occupant, b1.offers_up,  b3.offers_down, s11.aspect != RED, s22.aspect != RED, cat_a.energized, 0, false);
-    b3: Block(14, sdl_open_line,  t1, b2.occupant, b4.occupant, b2.offers_up,  b4.offers_down, s12.aspect != RED, s23.aspect != RED, cat_a.energized, 0, false);
-    b4: Block(14, sdl_open_line,  t1, b3.occupant, b5.occupant, b3.offers_up,  b5.offers_down, s13.aspect != RED, s24.aspect != RED, cat_b.energized, 0, false);
-    b5: Block(14, sdl_open_line,  t1, b4.occupant, b6.occupant, b4.offers_up,  b6.offers_down, s14.aspect != RED, s25.aspect != RED, cat_b.energized, 0, false);
-    b6: Block(4,  sdl_final_up,   t1, b5.occupant, 0,           b5.offers_up,  false,          s15.aspect != RED, false,             cat_b.energized, 0, true);
+    // Signals pointing to the right
+    s11: Signal();
+    s12: Signal();
+    s13: Signal();
+    s14: Signal();
+    s15: Signal();
+    s16: Signal();
+    s18: Signal();
+    s19: Signal();
+    s110: Signal();
+    s111: Signal();
+    s112: Signal();
+    s113: Signal();
+    s114: Signal();
+    s116: Signal();
+    s117: Signal();
+    s118: Signal();
+    s119: Signal();
+    s120: Signal();
+    s121: Signal();
+    s122: Signal();
+    s123: Signal();
 
-    // Level crossing in b4; a train heading towards it in b3 (up) or b5 (down) closes it.
-    lc: LevelCrossing(b3.train_dir = DIR_UP or b5.train_dir = DIR_DOWN, b4.is_occupied);
+    // Signals pointing to the left
+    s21: Signal();
+    s22: Signal();
+    s23: Signal();
+    s24: Signal();
+    s25: Signal();
+    s26: Signal();
+    s28: Signal();
+    s29: Signal();
+    s210: Signal();
+    s211: Signal();
+    s212: Signal();
+    s213: Signal();
+    s214: Signal();
+    s216: Signal();
+    s217: Signal();
+    s218: Signal();
+    s219: Signal();
+    s220: Signal();
+    s221: Signal();
+    s222: Signal();
+    s223: Signal();
 
-    // Only clear a departure signal for a train that is fit to run.
-    // COMMENT(Rutger): I think that this is a bit unrealistic.
-    // requirement s11.c_lock needs b1.train_ready;
-    // requirement s25.c_lock needs b6.train_ready;
-
-    s11: DepartureSignal(b2, sdl_open_line, BS_DOWN, s12.pass_max_speed);
-    s12: AutomaticSignal(b3, BS_DOWN, s13.pass_max_speed, true);
-    s13: AutomaticSignal(b4, BS_DOWN, s14.pass_max_speed, lc.proven_closed);
-    s14: AutomaticSignal(b5, BS_DOWN, s15.pass_max_speed, true);
-    s15: FinalSignal(b6);
-
-    s21: FinalSignal(b1);
-    s22: AutomaticSignal(b2, BS_UP, s21.pass_max_speed, true);
-    s23: AutomaticSignal(b3, BS_UP, s22.pass_max_speed, true);
-    s24: AutomaticSignal(b4, BS_UP, s23.pass_max_speed, lc.proven_closed);
-    s25: DepartureSignal(b5, sdl_open_line, BS_UP, s24.pass_max_speed);
+    // TODO: make split between physical level crossing components and requirements clearer
+    // (i.e.: move some stuff to requirements.cif)
+    lc: LevelCrossing(b11.train_dir = DIR_RIGHT or b13.train_dir = DIR_LEFT, b12.Occupied);
 
 end
