@@ -43,9 +43,13 @@ end
 
 group line_control:
 
-    b2thru6_dir_lock: DirectionLocker();
+    b2thru6_dir_lock:   DirectionLocker();
     b11thru14_dir_lock: DirectionLocker();
     b19thru23_dir_lock: DirectionLocker();
+
+    b2thru6_dir_lock_auto_release:   AutoDirectionLockRelease(b2thru6_dir_lock,   line.b2.c_train_entered_from_left,  line.b6.c_train_entered_from_right);
+    b11thru14_dir_lock_auto_release: AutoDirectionLockRelease(b11thru14_dir_lock, line.b11.c_train_entered_from_left, line.b14.c_train_entered_from_right);
+    b19thru23_dir_lock_auto_release: AutoDirectionLockRelease(b19thru23_dir_lock, line.b19.c_train_entered_from_left, line.b23.c_train_entered_from_right);
 
     // We only want to be able to release the direction lock if there is no train in b1 or the train has stopped.
     // We need no additional requirement for the station side of this open line, since the direction lock can
@@ -229,6 +233,9 @@ group station_control:
         left_lock:  StationSideRouteLock();
         right_lock: StationSideRouteLock();
 
+        left_lock_auto_release:  AutoStationSideRouteLockRelease(left_lock,  line.b7);
+        right_lock_auto_release: AutoStationSideRouteLockRelease(right_lock, line.b10);
+
         requirement invariant left_lock.route  = OPEN_TO_BOTTOM => right_lock.route != OPEN_TO_BOTTOM;
         requirement invariant right_lock.route = OPEN_TO_BOTTOM => left_lock.route  != OPEN_TO_BOTTOM;
         requirement invariant left_lock.route  = OPEN_TO_TOP    => right_lock.route != OPEN_TO_TOP;
@@ -265,6 +272,9 @@ group station_control:
     group b:
         left_lock:  StationSideRouteLock();
         right_lock: StationSideRouteLock();
+
+        left_lock_auto_release:  AutoStationSideRouteLockRelease(left_lock,  line.b15);
+        right_lock_auto_release: AutoStationSideRouteLockRelease(right_lock, line.b18);
 
         requirement invariant left_lock.route  = OPEN_TO_BOTTOM => right_lock.route != OPEN_TO_BOTTOM;
         requirement invariant right_lock.route = OPEN_TO_BOTTOM => left_lock.route  != OPEN_TO_BOTTOM;
@@ -332,5 +342,53 @@ requirement def StationSideRouteLock():
         edge c_set_open_to_bottom when route  = NO_ROUTE do route := OPEN_TO_BOTTOM;
         edge c_set_bottom_to_open when route  = NO_ROUTE do route := BOTTOM_TO_OPEN;
         edge c_release            when route != NO_ROUTE do route := NO_ROUTE;
+
+end
+
+requirement def AutoDirectionLockRelease(DirectionLocker l; event entered_from_left, entered_from_right):
+
+    uncontrollable u_release_request;
+
+    location NotLocked:
+        initial;
+        marked;
+        edge l.c_lock_going_to_right, l.c_lock_going_to_left goto OnlyManualRelease;
+        edge entered_from_left, entered_from_right;
+        edge u_release_request;
+
+    location OnlyManualRelease:
+        marked;
+        edge entered_from_left, entered_from_right goto AutoRelease;
+        edge u_release_request goto AutoRelease;
+
+    location AutoRelease:
+        marked;
+        edge entered_from_left, entered_from_right;
+        edge l.c_release goto NotLocked;
+        edge u_release_request;
+
+end
+
+requirement def AutoStationSideRouteLockRelease(StationSideRouteLock l; Block turnout_block):
+
+    uncontrollable u_release_request;
+
+    location NotLocked:
+        initial;
+        marked;
+        edge l.c_set_open_to_top, l.c_set_top_to_open, l.c_set_open_to_bottom, l.c_set_bottom_to_open goto OnlyManualRelease;
+        edge turnout_block.c_train_entered_from_left, turnout_block.c_train_entered_from_right;
+        edge u_release_request;
+
+    location OnlyManualRelease:
+        marked;
+        edge turnout_block.c_train_entered_from_left, turnout_block.c_train_entered_from_right goto AutoRelease;
+        edge u_release_request goto AutoRelease;
+
+    location AutoRelease:
+        marked;
+        edge turnout_block.c_train_entered_from_left, turnout_block.c_train_entered_from_right;
+        edge l.c_release goto NotLocked;
+        edge u_release_request;
 
 end

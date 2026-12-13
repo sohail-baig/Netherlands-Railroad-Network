@@ -309,8 +309,8 @@ plant def TrainPosition(alg int[1..2] train_id; alg real initial_right_end_pos; 
 
     // The block ahead has already detected the head: the train is crossing and must not stop halfway.
     alg bool crossing =
-        if t.dir = DIR2_RIGHT  and next_boundary < 22: in_block[right_of_head_block - 1]
-        elif t.dir = DIR2_LEFT and next_boundary >  0: in_block[left_of_head_block - 1]
+        if   t.dir = DIR2_RIGHT and next_boundary < 22: in_block[right_of_head_block - 1]
+        elif t.dir = DIR2_LEFT  and next_boundary >  0: in_block[left_of_head_block - 1]
         else false end;
 
     // A faulty or unpowered train stops on the spot; otherwise it runs until it reaches a boundary it may not pass.

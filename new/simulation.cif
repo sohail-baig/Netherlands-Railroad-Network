@@ -30,11 +30,23 @@ func string dir_to_string(DirectionOfTravel dir):
     end;
 end
 
+group def AutoDirectionLockRelease():
+    uncontrollable u_release_request;
+end
+
+group def AutoStationSideRouteRelease():
+    uncontrollable u_release_request;
+end
+
+group def AutoStationSideRouteLockRelease():
+    uncontrollable u_release_request;
+end
+
 group def DirectionLocker():
 
     // Change the permitted direction of travel. Only permitted on blocks where there is no train.
     // Not performed directly on a single block however, but instead on a whole section.
-    controllable c_lock_going_to_left, c_lock_going_to_right, c_release;
+    controllable c_lock_going_to_left, c_lock_going_to_right;
 
     input DirectionOfTravel locked_direction;
 
@@ -68,9 +80,13 @@ group line_control:
     b11thru14_dir_lock: DirectionLocker();
     b19thru23_dir_lock: DirectionLocker();
 
-    b2thru6_dir_lock_controls:   DirectionLockControls(b2thru6_dir_lock,    2,  6);
-    b11thru14_dir_lock_controls: DirectionLockControls(b11thru14_dir_lock, 11, 14);
-    b19thru23_dir_lock_controls: DirectionLockControls(b19thru23_dir_lock, 19, 23);
+    b2thru6_dir_lock_auto_release:   AutoDirectionLockRelease();
+    b11thru14_dir_lock_auto_release: AutoDirectionLockRelease();
+    b19thru23_dir_lock_auto_release: AutoDirectionLockRelease();
+
+    b2thru6_dir_lock_controls:   DirectionLockControls(b2thru6_dir_lock,   b2thru6_dir_lock_auto_release,    2,  6);
+    b11thru14_dir_lock_controls: DirectionLockControls(b11thru14_dir_lock, b11thru14_dir_lock_auto_release, 11, 14);
+    b19thru23_dir_lock_controls: DirectionLockControls(b19thru23_dir_lock, b19thru23_dir_lock_auto_release, 19, 23);
 end
 
 group def TrainFaultInputs(Train t; alg int[1..2] train_id):
@@ -100,12 +116,12 @@ group def CatenaryTripButton(CatenarySection sec; alg string name, human_name):
     svgin  id prefix + "btn"    event if sec.energized: sec.u_trip else sec.c_reclose end;
 end
 
-group def StationSideLockingControls(StationSideRouteLock l; alg int[1..24] open_block_id, top_block_id, bottom_block_id; alg string station_side):
+group def StationSideLockingControls(StationSideRouteLock l; AutoStationSideRouteLockRelease r; alg int[1..24] open_block_id, top_block_id, bottom_block_id; alg string station_side):
     svgin id "lock-b" + <string>open_block_id   + "-to-b" + <string>top_block_id    + "-btn" event l.c_set_open_to_top;
     svgin id "lock-b" + <string>open_block_id   + "-to-b" + <string>bottom_block_id + "-btn" event l.c_set_open_to_bottom;
     svgin id "lock-b" + <string>top_block_id    + "-to-b" + <string>open_block_id   + "-btn" event l.c_set_top_to_open;
     svgin id "lock-b" + <string>bottom_block_id + "-to-b" + <string>open_block_id   + "-btn" event l.c_set_bottom_to_open;
-    svgin id station_side                                                   + "-release-btn" event l.c_release;
+    svgin id station_side                                                   + "-release-btn" event r.u_release_request;
 
     svgout id "lock-b" + <string>open_block_id   + "-to-b" + <string>top_block_id    + "-btn-bg" attr "fill" value switch l.route: case NO_ROUTE: "yellow" case OPEN_TO_TOP:    "lime" else "lightgray" end;
     svgout id "lock-b" + <string>open_block_id   + "-to-b" + <string>bottom_block_id + "-btn-bg" attr "fill" value switch l.route: case NO_ROUTE: "yellow" case OPEN_TO_BOTTOM: "lime" else "lightgray" end;
@@ -114,10 +130,10 @@ group def StationSideLockingControls(StationSideRouteLock l; alg int[1..24] open
     svgout id station_side                                                   + "-release-btn-bg" attr "fill" value if l.route = NO_ROUTE: "lightgray" else "yellow" end;
 end
 
-group def DirectionLockControls(DirectionLocker l; alg int[1..24] leftmost_block_id, rightmost_block_id):
+group def DirectionLockControls(DirectionLocker l; AutoDirectionLockRelease r; alg int[1..24] leftmost_block_id, rightmost_block_id):
     alg string prefix = "locked-dir-b" + <string>leftmost_block_id + "-b" + <string>rightmost_block_id + "-";
 
-    svgin id prefix + "release-btn" event l.c_release;
+    svgin id prefix + "release-btn" event r.u_release_request;
     svgin id prefix + "left-btn"    event l.c_lock_going_to_left;
     svgin id prefix + "right-btn"   event l.c_lock_going_to_right;
 
@@ -298,16 +314,22 @@ group station_control:
         left_lock:  StationSideRouteLock();
         right_lock: StationSideRouteLock();
 
-        left_lock_controls: StationSideLockingControls(left_lock,    6, 8, 9, "station-a-left");
-        right_lock_controls: StationSideLockingControls(right_lock, 11, 8, 9, "station-a-right");
+        left_lock_auto_release:  AutoStationSideRouteLockRelease();
+        right_lock_auto_release: AutoStationSideRouteLockRelease();
+
+        left_lock_controls:  StationSideLockingControls(left_lock,  left_lock_auto_release,  6, 8, 9, "station-a-left");
+        right_lock_controls: StationSideLockingControls(right_lock, right_lock_auto_release, 11, 8, 9, "station-a-right");
     end
 
     group b:
         left_lock:  StationSideRouteLock();
         right_lock: StationSideRouteLock();
 
-        left_lock_controls: StationSideLockingControls(left_lock,   14, 16, 17, "station-b-left");
-        right_lock_controls: StationSideLockingControls(right_lock, 19, 16, 17, "station-b-right");
+        left_lock_auto_release:  AutoStationSideRouteLockRelease();
+        right_lock_auto_release: AutoStationSideRouteLockRelease();
+
+        left_lock_controls:  StationSideLockingControls(left_lock,  left_lock_auto_release,  14, 16, 17, "station-b-left");
+        right_lock_controls: StationSideLockingControls(right_lock, right_lock_auto_release, 19, 16, 17, "station-b-right");
     end
 
 end
