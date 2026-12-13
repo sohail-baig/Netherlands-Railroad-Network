@@ -4,5 +4,6 @@ cifdatasynth(
     "requirements.cif",
     "--exploration-strategy=chaining-workset",
     "--output=controlled_system.cif",
+//     "--forward-reach=yes",
     "-t nodes",
 );

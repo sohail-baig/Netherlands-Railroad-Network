@@ -1,5 +1,4 @@
-import "signal.cif";
-
+enum Aspect = GREEN, YELLOW, RED;
 enum DirectionOfTravel = DIR_NONE, DIR_LEFT, DIR_RIGHT;
 enum DirectionOfTravel2 = DIR2_LEFT, DIR2_RIGHT;
 
@@ -286,6 +285,46 @@ group def LevelCrossing(alg bool approaching, on_crossing):
     requirement barriers.c_lower needs lights.Flashing and approaching;
     requirement barriers.c_raise needs not approaching and not on_crossing;
     requirement lights.c_off needs barriers.Up and not approaching and not on_crossing;
+
+end
+
+plant def SignalLamp():
+
+    controllable c_on, c_off;
+    uncontrollable u_failed, u_repaired;
+
+    alg bool failed = Failed;
+
+    location Off:
+        initial;
+        marked;
+        edge c_on goto On;
+        edge u_failed goto Failed;
+
+    location On:
+        edge c_off goto Off;
+        edge u_failed goto Failed;
+
+    location Failed:
+        edge u_repaired goto Off;
+
+end
+
+group def Signal():
+
+    red:     SignalLamp();
+    yellow:  SignalLamp();
+    green:   SignalLamp();
+
+    alg bool any_lamp_on = red.On or yellow.On or green.On;
+    alg Aspect visible_aspect =
+        if green.On and not yellow.On and not red.On:
+            GREEN
+        elif yellow.On and not green.On and not red.On:
+            YELLOW
+        else
+            RED
+        end;
 
 end
 

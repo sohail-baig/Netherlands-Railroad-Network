@@ -368,9 +368,12 @@ end
 
 group def SignalLamp():
     uncontrollable u_failed, u_repaired;
+
+    input bool failed;
 end
 
 group def Signal():
+    input bool any_lamp_on;
     input Aspect visible_aspect;
 
     red:    SignalLamp();

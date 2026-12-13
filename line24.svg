@@ -24,9 +24,9 @@
      inkscape:pageopacity="0.0"
      inkscape:pagecheckerboard="0"
      inkscape:deskcolor="#d1d1d1"
-     inkscape:zoom="1.142321"
-     inkscape:cx="830.32701"
-     inkscape:cy="263.49861"
+     inkscape:zoom="3.2309718"
+     inkscape:cx="1323.5956"
+     inkscape:cy="318.78954"
      inkscape:window-width="2556"
      inkscape:window-height="1381"
      inkscape:window-x="0"
@@ -2860,4 +2860,175 @@
      cy="117"
      r="6"
      style="fill:#ffff00;stroke:#000000;stroke-width:1.5" />
+  <g
+     id="menu-title">
+    <rect
+       style="fill:#cacaca;stroke:#000000;stroke-width:1.56229;stroke-dasharray:none"
+       id="menu-title-box"
+       width="154.66701"
+       height="29.683598"
+       x="1284.4653"
+       y="369.80743"
+       ry="0" />
+    <text
+       xml:space="preserve"
+       style="font-style:italic;font-size:16.6645px;line-height:1.25;font-family:Arial;-inkscape-font-specification:'Arial, Italic';font-variant-numeric:oldstyle-nums;stroke-width:1.56229"
+       x="1289.5371"
+       y="388.96182"
+       id="menu-title-text"><tspan
+         sodipodi:role="line"
+         id="tspan1-5"
+         x="1289.5371"
+         y="388.96182"
+         style="font-style:normal;font-weight:bold;font-size:16.6645px;stroke-width:1.56229">Title</tspan></text>
+  </g>
+  <g
+     id="menu-close-btn"
+     style="stroke:#d40000;stroke-width:2.5;stroke-linecap:round"
+     transform="translate(638.8299,327.64923)">
+    <line
+       x1="780"
+       y1="52"
+       x2="790"
+       y2="62"
+       id="line116-1" />
+    <line
+       x1="790"
+       y1="52"
+       x2="780"
+       y2="62"
+       id="line117-7" />
+  </g>
+  <g
+     id="menu-item1">
+    <rect
+       style="fill:#cacaca;stroke:#000000;stroke-width:1.56229;stroke-dasharray:none"
+       id="menu-item1-box"
+       width="154.66718"
+       height="29.683598"
+       x="1284.4653"
+       y="397.92874"
+       ry="0" />
+    <text
+       xml:space="preserve"
+       style="font-style:italic;font-size:16.6645px;line-height:1.25;font-family:Arial;-inkscape-font-specification:'Arial, Italic';font-variant-numeric:oldstyle-nums;stroke-width:1.56229"
+       x="1290.0905"
+       y="417.07907"
+       id="menu-item1-text"><tspan
+         sodipodi:role="line"
+         id="tspan1"
+         x="1290.0905"
+         y="417.07907"
+         style="font-style:normal;font-size:16.6645px;stroke-width:1.56229">Item 1</tspan></text>
+  </g>
+  <g
+     id="menu-item2">
+    <rect
+       style="fill:#cacaca;stroke:#000000;stroke-width:1.56229;stroke-dasharray:none"
+       id="menu-item2-box"
+       width="154.66718"
+       height="29.683598"
+       x="1284.4653"
+       y="427.61234"
+       ry="0" />
+    <text
+       xml:space="preserve"
+       style="font-style:italic;font-size:16.6645px;line-height:1.25;font-family:Arial;-inkscape-font-specification:'Arial, Italic';font-variant-numeric:oldstyle-nums;stroke-width:1.56229"
+       x="1290.0905"
+       y="446.86438"
+       id="menu-item2-text"><tspan
+         sodipodi:role="line"
+         id="tspan1-2"
+         x="1290.0905"
+         y="446.86438"
+         style="font-style:normal;font-size:16.6645px;stroke-width:1.56229">Item 2</tspan></text>
+  </g>
+  <g
+     id="menu-item3">
+    <rect
+       style="fill:#cacaca;stroke:#000000;stroke-width:1.56229;stroke-dasharray:none"
+       id="menu-item3-box"
+       width="154.66718"
+       height="29.683598"
+       x="1284.4653"
+       y="455.73364"
+       ry="0" />
+    <text
+       xml:space="preserve"
+       style="font-style:italic;font-size:16.6645px;line-height:1.25;font-family:Arial;-inkscape-font-specification:'Arial, Italic';font-variant-numeric:oldstyle-nums;stroke-width:1.56229"
+       x="1290.0905"
+       y="474.98566"
+       id="menu-item3-text"><tspan
+         sodipodi:role="line"
+         id="tspan6"
+         x="1290.0905"
+         y="474.98566"
+         style="font-style:normal;font-size:16.6645px;stroke-width:1.56229">Item 3</tspan></text>
+  </g>
+  <g
+     id="menu-item4">
+    <rect
+       style="fill:#cacaca;stroke:#000000;stroke-width:1.56229;stroke-dasharray:none"
+       id="menu-item4-box"
+       width="154.66718"
+       height="29.683598"
+       x="1284.4653"
+       y="485.41724"
+       ry="0" />
+    <text
+       xml:space="preserve"
+       style="font-style:italic;font-size:16.6645px;line-height:1.25;font-family:Arial;-inkscape-font-specification:'Arial, Italic';font-variant-numeric:oldstyle-nums;stroke-width:1.56229"
+       x="1290.0905"
+       y="504.66925"
+       id="menu-item4-text"><tspan
+         sodipodi:role="line"
+         id="tspan7"
+         x="1290.0905"
+         y="504.66925"
+         style="font-style:normal;font-size:16.6645px;stroke-width:1.56229">Item 4</tspan></text>
+  </g>
+  <g
+     id="menu-item5">
+    <rect
+       style="fill:#cacaca;stroke:#000000;stroke-width:1.56229;stroke-dasharray:none"
+       id="menu-item5-box"
+       width="154.66718"
+       height="29.683598"
+       x="1284.4653"
+       y="515.10083"
+       ry="0" />
+    <text
+       xml:space="preserve"
+       style="font-style:italic;font-size:16.6645px;line-height:1.25;font-family:Arial;-inkscape-font-specification:'Arial, Italic';font-variant-numeric:oldstyle-nums;stroke-width:1.56229"
+       x="1290.0905"
+       y="534.35291"
+       id="menu-item5-text"><tspan
+         sodipodi:role="line"
+         id="tspan6-4"
+         x="1290.0905"
+         y="534.35291"
+         style="font-style:normal;font-size:16.6645px;stroke-width:1.56229">Item 5</tspan></text>
+  </g>
+  <g
+     id="menu-item6">
+    <rect
+       style="fill:#cacaca;stroke:#000000;stroke-width:1.56229;stroke-dasharray:none"
+       id="menu-item6-box"
+       width="154.66701"
+       height="29.683598"
+       x="1284.4653"
+       y="544.78448"
+       ry="0" />
+    <text
+       xml:space="preserve"
+       style="font-style:italic;font-size:16.6645px;line-height:1.25;font-family:Arial;-inkscape-font-specification:'Arial, Italic';font-variant-numeric:oldstyle-nums;stroke-width:1.56229"
+       x="1290.0905"
+       y="564.0365"
+       id="menu-item6-text"><tspan
+         sodipodi:role="line"
+         id="tspan7-0"
+         x="1290.0905"
+         y="564.0365"
+         style="font-style:normal;font-size:16.6645px;stroke-width:1.56229">Item 6</tspan></text>
+  </g>
 </svg>

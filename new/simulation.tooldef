@@ -12,12 +12,3 @@ cifsim(
     "--stateviz=yes",
     "--frame-rate=30",
 );
-
-//
-// cifsim(
-//     "simulation.cif",
-//     "--svg=off",
-// //     "--input-mode=svg",
-//     "--stateviz=yes",
-// //     "--frame-rate=30",
-// );

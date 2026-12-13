@@ -261,7 +261,7 @@ group station_control:
         requirement invariant left_lock.route  = OPEN_TO_TOP    => right_lock.route != OPEN_TO_TOP;
         requirement invariant right_lock.route = OPEN_TO_TOP    => left_lock.route  != OPEN_TO_TOP;
 
-        requirement line.w3.c_release needs left_lock.route = NO_ROUTE;
+        requirement line.w3.c_release needs left_lock.route  = NO_ROUTE;
         requirement line.w4.c_release needs right_lock.route = NO_ROUTE;
 
         requirement left_lock.c_set_open_to_top    needs line.w3.Normal;

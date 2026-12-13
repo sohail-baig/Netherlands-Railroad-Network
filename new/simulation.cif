@@ -2,11 +2,15 @@ svgfile "../line24.svg";
 
 import "hybrid.cif";
 
-func string aspect_svg_color(Aspect a):
-    return switch a:
-        case GREEN: "lime"
-        case YELLOW: "yellow"
-        case RED: "red"
+func string aspect_svg_color(Aspect a; bool on):
+    return if on:
+        switch a:
+            case GREEN: "lime"
+            case YELLOW: "yellow"
+            case RED: "red"
+        end
+    else
+        "lightgray"
     end;
 end
 
@@ -24,17 +28,6 @@ func string dir_to_string(DirectionOfTravel dir):
         case DIR_LEFT:  "left"
         case DIR_RIGHT: "right"
     end;
-end
-
-group def AutomaticSignal():
-    input Aspect aspect;
-end
-
-group def LockableSignal():
-    controllable c_lock, c_reset;
-
-    input Aspect aspect;
-    input bool is_locked;
 end
 
 group def DirectionLocker():
@@ -185,15 +178,15 @@ group line:
     svgout id "lc-status"  text value if lc.proven_closed: "proven closed" else "not closed" end;
     svgout id "lc-road"    attr "fill" value road_color(lc.barriers_up, lc.barriers_down, lc.lights_showing);
 
-    svgout id "b1-occupied" attr "fill" value occupied_svg_color(b1.is_occupied);
-    svgout id "b2-occupied" attr "fill" value occupied_svg_color(b2.is_occupied);
-    svgout id "b3-occupied" attr "fill" value occupied_svg_color(b3.is_occupied);
-    svgout id "b4-occupied" attr "fill" value occupied_svg_color(b4.is_occupied);
-    svgout id "b5-occupied" attr "fill" value occupied_svg_color(b5.is_occupied);
-    svgout id "b6-occupied" attr "fill" value occupied_svg_color(b6.is_occupied);
-    svgout id "b7-occupied" attr "fill" value occupied_svg_color(b7.is_occupied);
-    svgout id "b8-occupied" attr "fill" value occupied_svg_color(b8.is_occupied);
-    svgout id "b9-occupied" attr "fill" value occupied_svg_color(b9.is_occupied);
+    svgout id "b1-occupied"  attr "fill" value occupied_svg_color(b1.is_occupied);
+    svgout id "b2-occupied"  attr "fill" value occupied_svg_color(b2.is_occupied);
+    svgout id "b3-occupied"  attr "fill" value occupied_svg_color(b3.is_occupied);
+    svgout id "b4-occupied"  attr "fill" value occupied_svg_color(b4.is_occupied);
+    svgout id "b5-occupied"  attr "fill" value occupied_svg_color(b5.is_occupied);
+    svgout id "b6-occupied"  attr "fill" value occupied_svg_color(b6.is_occupied);
+    svgout id "b7-occupied"  attr "fill" value occupied_svg_color(b7.is_occupied);
+    svgout id "b8-occupied"  attr "fill" value occupied_svg_color(b8.is_occupied);
+    svgout id "b9-occupied"  attr "fill" value occupied_svg_color(b9.is_occupied);
     svgout id "b10-occupied" attr "fill" value occupied_svg_color(b10.is_occupied);
     svgout id "b11-occupied" attr "fill" value occupied_svg_color(b11.is_occupied);
     svgout id "b12-occupied" attr "fill" value occupied_svg_color(b12.is_occupied);
@@ -210,77 +203,49 @@ group line:
     svgout id "b23-occupied" attr "fill" value occupied_svg_color(b23.is_occupied);
     svgout id "b24-occupied" attr "fill" value occupied_svg_color(b24.is_occupied);
 
-    svgout id "s11-aspect" attr "fill" value aspect_svg_color(s11.visible_aspect);
-    svgout id "s12-aspect" attr "fill" value aspect_svg_color(s12.visible_aspect);
-    svgout id "s13-aspect" attr "fill" value aspect_svg_color(s13.visible_aspect);
-    svgout id "s14-aspect" attr "fill" value aspect_svg_color(s14.visible_aspect);
-    svgout id "s15-aspect" attr "fill" value aspect_svg_color(s15.visible_aspect);
-    svgout id "s16-aspect" attr "fill" value aspect_svg_color(s16.visible_aspect);
-    svgout id "s18-aspect" attr "fill" value aspect_svg_color(s18.visible_aspect);
-    svgout id "s19-aspect" attr "fill" value aspect_svg_color(s19.visible_aspect);
-    svgout id "s110-aspect" attr "fill" value aspect_svg_color(s110.visible_aspect);
-    svgout id "s111-aspect" attr "fill" value aspect_svg_color(s111.visible_aspect);
-    svgout id "s112-aspect" attr "fill" value aspect_svg_color(s112.visible_aspect);
-    svgout id "s113-aspect" attr "fill" value aspect_svg_color(s113.visible_aspect);
-    svgout id "s114-aspect" attr "fill" value aspect_svg_color(s114.visible_aspect);
-    svgout id "s116-aspect" attr "fill" value aspect_svg_color(s116.visible_aspect);
-    svgout id "s117-aspect" attr "fill" value aspect_svg_color(s117.visible_aspect);
-    svgout id "s118-aspect" attr "fill" value aspect_svg_color(s118.visible_aspect);
-    svgout id "s119-aspect" attr "fill" value aspect_svg_color(s119.visible_aspect);
-    svgout id "s120-aspect" attr "fill" value aspect_svg_color(s120.visible_aspect);
-    svgout id "s121-aspect" attr "fill" value aspect_svg_color(s121.visible_aspect);
-    svgout id "s122-aspect" attr "fill" value aspect_svg_color(s122.visible_aspect);
-    svgout id "s123-aspect" attr "fill" value aspect_svg_color(s123.visible_aspect);
+    svgout id "s11-aspect"  attr "fill" value aspect_svg_color(s11.visible_aspect,  s11.any_lamp_on);
+    svgout id "s12-aspect"  attr "fill" value aspect_svg_color(s12.visible_aspect,  s12.any_lamp_on);
+    svgout id "s13-aspect"  attr "fill" value aspect_svg_color(s13.visible_aspect,  s13.any_lamp_on);
+    svgout id "s14-aspect"  attr "fill" value aspect_svg_color(s14.visible_aspect,  s14.any_lamp_on);
+    svgout id "s15-aspect"  attr "fill" value aspect_svg_color(s15.visible_aspect,  s15.any_lamp_on);
+    svgout id "s16-aspect"  attr "fill" value aspect_svg_color(s16.visible_aspect,  s16.any_lamp_on);
+    svgout id "s18-aspect"  attr "fill" value aspect_svg_color(s18.visible_aspect,  s18.any_lamp_on);
+    svgout id "s19-aspect"  attr "fill" value aspect_svg_color(s19.visible_aspect,  s19.any_lamp_on);
+    svgout id "s110-aspect" attr "fill" value aspect_svg_color(s110.visible_aspect, s110.any_lamp_on);
+    svgout id "s111-aspect" attr "fill" value aspect_svg_color(s111.visible_aspect, s111.any_lamp_on);
+    svgout id "s112-aspect" attr "fill" value aspect_svg_color(s112.visible_aspect, s112.any_lamp_on);
+    svgout id "s113-aspect" attr "fill" value aspect_svg_color(s113.visible_aspect, s113.any_lamp_on);
+    svgout id "s114-aspect" attr "fill" value aspect_svg_color(s114.visible_aspect, s114.any_lamp_on);
+    svgout id "s116-aspect" attr "fill" value aspect_svg_color(s116.visible_aspect, s116.any_lamp_on);
+    svgout id "s117-aspect" attr "fill" value aspect_svg_color(s117.visible_aspect, s117.any_lamp_on);
+    svgout id "s118-aspect" attr "fill" value aspect_svg_color(s118.visible_aspect, s118.any_lamp_on);
+    svgout id "s119-aspect" attr "fill" value aspect_svg_color(s119.visible_aspect, s119.any_lamp_on);
+    svgout id "s120-aspect" attr "fill" value aspect_svg_color(s120.visible_aspect, s120.any_lamp_on);
+    svgout id "s121-aspect" attr "fill" value aspect_svg_color(s121.visible_aspect, s121.any_lamp_on);
+    svgout id "s122-aspect" attr "fill" value aspect_svg_color(s122.visible_aspect, s122.any_lamp_on);
+    svgout id "s123-aspect" attr "fill" value aspect_svg_color(s123.visible_aspect, s123.any_lamp_on);
 
-    svgout id "s21-aspect" attr "fill" value aspect_svg_color(s21.visible_aspect);
-    svgout id "s22-aspect" attr "fill" value aspect_svg_color(s22.visible_aspect);
-    svgout id "s23-aspect" attr "fill" value aspect_svg_color(s23.visible_aspect);
-    svgout id "s24-aspect" attr "fill" value aspect_svg_color(s24.visible_aspect);
-    svgout id "s25-aspect" attr "fill" value aspect_svg_color(s25.visible_aspect);
-    svgout id "s26-aspect" attr "fill" value aspect_svg_color(s26.visible_aspect);
-    svgout id "s28-aspect" attr "fill" value aspect_svg_color(s28.visible_aspect);
-    svgout id "s29-aspect" attr "fill" value aspect_svg_color(s29.visible_aspect);
-    svgout id "s210-aspect" attr "fill" value aspect_svg_color(s210.visible_aspect);
-    svgout id "s211-aspect" attr "fill" value aspect_svg_color(s211.visible_aspect);
-    svgout id "s212-aspect" attr "fill" value aspect_svg_color(s212.visible_aspect);
-    svgout id "s213-aspect" attr "fill" value aspect_svg_color(s213.visible_aspect);
-    svgout id "s214-aspect" attr "fill" value aspect_svg_color(s214.visible_aspect);
-    svgout id "s216-aspect" attr "fill" value aspect_svg_color(s216.visible_aspect);
-    svgout id "s217-aspect" attr "fill" value aspect_svg_color(s217.visible_aspect);
-    svgout id "s218-aspect" attr "fill" value aspect_svg_color(s218.visible_aspect);
-    svgout id "s219-aspect" attr "fill" value aspect_svg_color(s219.visible_aspect);
-    svgout id "s220-aspect" attr "fill" value aspect_svg_color(s220.visible_aspect);
-    svgout id "s221-aspect" attr "fill" value aspect_svg_color(s221.visible_aspect);
-    svgout id "s222-aspect" attr "fill" value aspect_svg_color(s222.visible_aspect);
-    svgout id "s223-aspect" attr "fill" value aspect_svg_color(s223.visible_aspect);
-
-//     svgout id "locked-dir-txt" text value "Locked direction: " + dir_to_string(sdl_open_line.locked_direction);
-
-//     svgin id "s11-aspect" event if s11.is_locked: s11.c_reset else s11.c_lock end;
-//     svgin id "s15-aspect" event if s15.is_locked: s15.c_reset else s15.c_lock end;
-//     svgin id "s21-aspect" event if s21.is_locked: s21.c_reset else s21.c_lock end;
-//     svgin id "s25-aspect" event if s25.is_locked: s25.c_reset else s25.c_lock end;
-
-//     svgin id "dir-release-btn"   event sdl_open_line.c_release_direction;
-//     svgin id "dir-lock-down-btn" event sdl_open_line.c_lock_direction_down;
-//     svgin id "dir-lock-up-btn"   event sdl_open_line.c_lock_direction_up;
-
-//     alg bool dir_lock_changeable =
-//         // All blocks in the section must be free
-//         not b2.is_occupied and
-//         not b3.is_occupied and
-//         not b4.is_occupied and
-//         not b5.is_occupied and
-//         // The departure signals must not be locked to the direction-locked open line
-//         not s11.is_locked and
-//         not s25.is_locked;
-
-//     svgout id "dir-release-btn-bg"   attr "fill" value button_bg_from_enabled(dir_lock_changeable and sdl_open_line.locked_direction != DIR_NONE);
-//     svgout id "dir-lock-down-btn-bg" attr "fill" value button_bg_from_enabled(dir_lock_changeable and sdl_open_line.locked_direction = DIR_NONE);
-//     svgout id "dir-lock-up-btn-bg"   attr "fill" value button_bg_from_enabled(dir_lock_changeable and sdl_open_line.locked_direction = DIR_NONE);
-
-    // Is there any way in CIF to be able to get a boolean value telling you if a certain event could be triggered?
-    //   svgout id "dir-release-btn-bg" attr "fill" value ...
+    svgout id "s21-aspect"  attr "fill" value aspect_svg_color(s21.visible_aspect,  s21.any_lamp_on);
+    svgout id "s22-aspect"  attr "fill" value aspect_svg_color(s22.visible_aspect,  s22.any_lamp_on);
+    svgout id "s23-aspect"  attr "fill" value aspect_svg_color(s23.visible_aspect,  s23.any_lamp_on);
+    svgout id "s24-aspect"  attr "fill" value aspect_svg_color(s24.visible_aspect,  s24.any_lamp_on);
+    svgout id "s25-aspect"  attr "fill" value aspect_svg_color(s25.visible_aspect,  s25.any_lamp_on);
+    svgout id "s26-aspect"  attr "fill" value aspect_svg_color(s26.visible_aspect,  s26.any_lamp_on);
+    svgout id "s28-aspect"  attr "fill" value aspect_svg_color(s28.visible_aspect,  s28.any_lamp_on);
+    svgout id "s29-aspect"  attr "fill" value aspect_svg_color(s29.visible_aspect,  s29.any_lamp_on);
+    svgout id "s210-aspect" attr "fill" value aspect_svg_color(s210.visible_aspect, s210.any_lamp_on);
+    svgout id "s211-aspect" attr "fill" value aspect_svg_color(s211.visible_aspect, s211.any_lamp_on);
+    svgout id "s212-aspect" attr "fill" value aspect_svg_color(s212.visible_aspect, s212.any_lamp_on);
+    svgout id "s213-aspect" attr "fill" value aspect_svg_color(s213.visible_aspect, s213.any_lamp_on);
+    svgout id "s214-aspect" attr "fill" value aspect_svg_color(s214.visible_aspect, s214.any_lamp_on);
+    svgout id "s216-aspect" attr "fill" value aspect_svg_color(s216.visible_aspect, s216.any_lamp_on);
+    svgout id "s217-aspect" attr "fill" value aspect_svg_color(s217.visible_aspect, s217.any_lamp_on);
+    svgout id "s218-aspect" attr "fill" value aspect_svg_color(s218.visible_aspect, s218.any_lamp_on);
+    svgout id "s219-aspect" attr "fill" value aspect_svg_color(s219.visible_aspect, s219.any_lamp_on);
+    svgout id "s220-aspect" attr "fill" value aspect_svg_color(s220.visible_aspect, s220.any_lamp_on);
+    svgout id "s221-aspect" attr "fill" value aspect_svg_color(s221.visible_aspect, s221.any_lamp_on);
+    svgout id "s222-aspect" attr "fill" value aspect_svg_color(s222.visible_aspect, s222.any_lamp_on);
+    svgout id "s223-aspect" attr "fill" value aspect_svg_color(s223.visible_aspect, s223.any_lamp_on);
 
 end
 
@@ -312,119 +277,165 @@ group station_control:
 
 end
 
-group todo:
+plant signal_selection:
 
-    plant def ForbidLampFailure(Signal s):
-        location:
-            initial;
-            marked;
-            edge s.red.u_failed when false;
-            edge s.yellow.u_failed when false;
-            edge s.green.u_failed when false;
-    end
+    event int ch_select;
+    event deselect, toggle_red_fail, toggle_yellow_fail, toggle_green_fail;
 
-    group signal_failure:
-        s11:  ForbidLampFailure(line.s11);
-        s12:  ForbidLampFailure(line.s12);
-        s13:  ForbidLampFailure(line.s13);
-        s14:  ForbidLampFailure(line.s14);
-        s15:  ForbidLampFailure(line.s15);
-        s16:  ForbidLampFailure(line.s16);
-        s18:  ForbidLampFailure(line.s18);
-        s19:  ForbidLampFailure(line.s19);
-        s110: ForbidLampFailure(line.s110);
-        s111: ForbidLampFailure(line.s111);
-        s112: ForbidLampFailure(line.s112);
-        s113: ForbidLampFailure(line.s113);
-        s114: ForbidLampFailure(line.s114);
-        s116: ForbidLampFailure(line.s116);
-        s117: ForbidLampFailure(line.s117);
-        s118: ForbidLampFailure(line.s118);
-        s119: ForbidLampFailure(line.s119);
-        s120: ForbidLampFailure(line.s120);
-        s121: ForbidLampFailure(line.s121);
-        s122: ForbidLampFailure(line.s122);
-        s123: ForbidLampFailure(line.s123);
+    disc int selected_signal_id = 0;
 
-        s21:  ForbidLampFailure(line.s21);
-        s22:  ForbidLampFailure(line.s22);
-        s23:  ForbidLampFailure(line.s23);
-        s24:  ForbidLampFailure(line.s24);
-        s25:  ForbidLampFailure(line.s25);
-        s26:  ForbidLampFailure(line.s26);
-        s28:  ForbidLampFailure(line.s28);
-        s29:  ForbidLampFailure(line.s29);
-        s210: ForbidLampFailure(line.s210);
-        s211: ForbidLampFailure(line.s211);
-        s212: ForbidLampFailure(line.s212);
-        s213: ForbidLampFailure(line.s213);
-        s214: ForbidLampFailure(line.s214);
-        s216: ForbidLampFailure(line.s216);
-        s217: ForbidLampFailure(line.s217);
-        s218: ForbidLampFailure(line.s218);
-        s219: ForbidLampFailure(line.s219);
-        s220: ForbidLampFailure(line.s220);
-        s221: ForbidLampFailure(line.s221);
-        s222: ForbidLampFailure(line.s222);
-        s223: ForbidLampFailure(line.s223);
-    end
-
-//     plant level_crossing:
-//         location:
-//             initial;
-//             marked;
-//             edge line.lc.lamp.u_fault when false;
-//             edge line.lc.mechanism.u_fault when false;
-//             edge line.lc.power.u_loss when false;
-//     end
+    location Normal:
+        initial;
+        marked;
+        edge ch_select? when selected_signal_id  = 0 do selected_signal_id := ?;
+        edge deselect   when selected_signal_id != 0 do selected_signal_id := 0;
+        edge toggle_green_fail, toggle_yellow_fail, toggle_red_fail when selected_signal_id != 0;
 
 end
 
-// plant signal_selection:
-//
-//     event int select;
-//     event deselect;
-//     event make_green_fail;
-//
-//     disc int selected_signal_id = 0;
-//
-//     location:
-//         edge select when selected_signal_id = 0;
-//         edge deselect when selected_signal_id != 0 do selected_signal_id := 0;
-//
-// end
-//
-// plant def SelectableSignal(alg int signal_id):
-//
-//     event select_this, select_this_failed;
-//
-//     svgin id "s" + <string>signal_id event select_this;
-//
-//     location NotSelected:
-//         edge select_this goto TryToSelectThis;
-//
-//     location TryToSelectThis:
-//         edge signal_selection.select!signal_id when signal_selection.selected_signal_id = 0 goto ThisSelected;
-//         edge select_this_failed when signal_selection.selected_signal_id != 0 goto NotSelected;
-//
-//     location ThisSelected:
-//         edge signal_selection.deselect goto NotSelected;
-//
-// end
-//
-// plant dummy:
-//     event dummy;
-//     location: edge dummy;
-// end
-//
-// svgin id "make_signal_fail" event
-//     if signal_selection.selected_signal_id = 11:
-//         line.s11.green.u_failed
-//     elif signal_selection.selected_signal_id = 12:
-//         line.s12.green.u_failed
-//     elif signal_selection.selected_signal_id = 13:
-//         line.s13.green.u_failed
-//     else
-//         dummy.dummy
-//     end;
+alg dict(int:tuple(bool red_failed, yellow_failed, green_failed)) signal_statuses = {
+    0:   (false,                false,                   false),  // dummy to prevent an evaluation error
+    11:  (line.s11.red.failed,  line.s11.yellow.failed,  line.s11.green.failed),
+    12:  (line.s12.red.failed,  line.s12.yellow.failed,  line.s12.green.failed),
+    13:  (line.s13.red.failed,  line.s13.yellow.failed,  line.s13.green.failed),
+    14:  (line.s14.red.failed,  line.s14.yellow.failed,  line.s14.green.failed),
+    15:  (line.s15.red.failed,  line.s15.yellow.failed,  line.s15.green.failed),
+    16:  (line.s16.red.failed,  line.s16.yellow.failed,  line.s16.green.failed),
+    18:  (line.s18.red.failed,  line.s18.yellow.failed,  line.s18.green.failed),
+    19:  (line.s19.red.failed,  line.s19.yellow.failed,  line.s19.green.failed),
+    110: (line.s110.red.failed, line.s110.yellow.failed, line.s110.green.failed),
+    111: (line.s111.red.failed, line.s111.yellow.failed, line.s111.green.failed),
+    112: (line.s112.red.failed, line.s112.yellow.failed, line.s112.green.failed),
+    113: (line.s113.red.failed, line.s113.yellow.failed, line.s113.green.failed),
+    114: (line.s114.red.failed, line.s114.yellow.failed, line.s114.green.failed),
+    116: (line.s116.red.failed, line.s116.yellow.failed, line.s116.green.failed),
+    117: (line.s117.red.failed, line.s117.yellow.failed, line.s117.green.failed),
+    118: (line.s118.red.failed, line.s118.yellow.failed, line.s118.green.failed),
+    119: (line.s119.red.failed, line.s119.yellow.failed, line.s119.green.failed),
+    120: (line.s120.red.failed, line.s120.yellow.failed, line.s120.green.failed),
+    121: (line.s121.red.failed, line.s121.yellow.failed, line.s121.green.failed),
+    122: (line.s122.red.failed, line.s122.yellow.failed, line.s122.green.failed),
+    123: (line.s123.red.failed, line.s123.yellow.failed, line.s123.green.failed),
+    21:  (line.s21.red.failed,  line.s21.yellow.failed,  line.s21.green.failed),
+    22:  (line.s22.red.failed,  line.s22.yellow.failed,  line.s22.green.failed),
+    23:  (line.s23.red.failed,  line.s23.yellow.failed,  line.s23.green.failed),
+    24:  (line.s24.red.failed,  line.s24.yellow.failed,  line.s24.green.failed),
+    25:  (line.s25.red.failed,  line.s25.yellow.failed,  line.s25.green.failed),
+    26:  (line.s26.red.failed,  line.s26.yellow.failed,  line.s26.green.failed),
+    28:  (line.s28.red.failed,  line.s28.yellow.failed,  line.s28.green.failed),
+    29:  (line.s29.red.failed,  line.s29.yellow.failed,  line.s29.green.failed),
+    210: (line.s210.red.failed, line.s210.yellow.failed, line.s210.green.failed),
+    211: (line.s211.red.failed, line.s211.yellow.failed, line.s211.green.failed),
+    212: (line.s212.red.failed, line.s212.yellow.failed, line.s212.green.failed),
+    213: (line.s213.red.failed, line.s213.yellow.failed, line.s213.green.failed),
+    214: (line.s214.red.failed, line.s214.yellow.failed, line.s214.green.failed),
+    216: (line.s216.red.failed, line.s216.yellow.failed, line.s216.green.failed),
+    217: (line.s217.red.failed, line.s217.yellow.failed, line.s217.green.failed),
+    218: (line.s218.red.failed, line.s218.yellow.failed, line.s218.green.failed),
+    219: (line.s219.red.failed, line.s219.yellow.failed, line.s219.green.failed),
+    220: (line.s220.red.failed, line.s220.yellow.failed, line.s220.green.failed),
+    221: (line.s221.red.failed, line.s221.yellow.failed, line.s221.green.failed),
+    222: (line.s222.red.failed, line.s222.yellow.failed, line.s222.green.failed),
+    223: (line.s223.red.failed, line.s223.yellow.failed, line.s223.green.failed)
+};
 
+plant def SelectableSignal(Signal s; alg int signal_id):
+
+    event select_this, select_this_failed;
+
+    svgin id "s" + <string>signal_id event select_this;
+
+    location NotSelected:
+        initial;
+        marked;
+        edge select_this goto TryToSelectThis;
+        edge signal_selection.toggle_red_fail, signal_selection.toggle_yellow_fail, signal_selection.toggle_green_fail, signal_selection.deselect;
+
+    location TryToSelectThis:
+        edge signal_selection.ch_select!signal_id when signal_selection.selected_signal_id = 0 goto ThisSelected;
+        edge signal_selection.toggle_red_fail, signal_selection.toggle_yellow_fail, signal_selection.toggle_green_fail;
+        edge select_this_failed when signal_selection.selected_signal_id != 0 goto NotSelected;
+
+    location ThisSelected:
+        edge signal_selection.deselect           goto NotSelected;
+        edge signal_selection.toggle_red_fail    goto ToggleRedFail;
+        edge signal_selection.toggle_yellow_fail goto ToggleYellowFail;
+        edge signal_selection.toggle_green_fail  goto ToggleGreenFail;
+
+    location ToggleRedFail:
+        edge s.red.u_failed   goto ThisSelected;
+        edge s.red.u_repaired goto ThisSelected;
+
+    location ToggleYellowFail:
+        edge s.yellow.u_failed   goto ThisSelected;
+        edge s.yellow.u_repaired goto ThisSelected;
+
+    location ToggleGreenFail:
+        edge s.green.u_failed   goto ThisSelected;
+        edge s.green.u_repaired goto ThisSelected;
+
+end
+
+group selectable_signals:
+    s11:  SelectableSignal(line.s11,  11);
+    s12:  SelectableSignal(line.s12,  12);
+    s13:  SelectableSignal(line.s13,  13);
+    s14:  SelectableSignal(line.s14,  14);
+    s15:  SelectableSignal(line.s15,  15);
+    s16:  SelectableSignal(line.s16,  16);
+    s18:  SelectableSignal(line.s18,  18);
+    s19:  SelectableSignal(line.s19,  19);
+    s110: SelectableSignal(line.s110, 110);
+    s111: SelectableSignal(line.s111, 111);
+    s112: SelectableSignal(line.s112, 112);
+    s113: SelectableSignal(line.s113, 113);
+    s114: SelectableSignal(line.s114, 114);
+    s116: SelectableSignal(line.s116, 116);
+    s117: SelectableSignal(line.s117, 117);
+    s118: SelectableSignal(line.s118, 118);
+    s119: SelectableSignal(line.s119, 119);
+    s120: SelectableSignal(line.s120, 120);
+    s121: SelectableSignal(line.s121, 121);
+    s122: SelectableSignal(line.s122, 122);
+    s123: SelectableSignal(line.s123, 123);
+    s21:  SelectableSignal(line.s21,  21);
+    s22:  SelectableSignal(line.s22,  22);
+    s23:  SelectableSignal(line.s23,  23);
+    s24:  SelectableSignal(line.s24,  24);
+    s25:  SelectableSignal(line.s25,  25);
+    s26:  SelectableSignal(line.s26,  26);
+    s28:  SelectableSignal(line.s28,  28);
+    s29:  SelectableSignal(line.s29,  29);
+    s210: SelectableSignal(line.s210, 210);
+    s211: SelectableSignal(line.s211, 211);
+    s212: SelectableSignal(line.s212, 212);
+    s213: SelectableSignal(line.s213, 213);
+    s214: SelectableSignal(line.s214, 214);
+    s216: SelectableSignal(line.s216, 216);
+    s217: SelectableSignal(line.s217, 217);
+    s218: SelectableSignal(line.s218, 218);
+    s219: SelectableSignal(line.s219, 219);
+    s220: SelectableSignal(line.s220, 220);
+    s221: SelectableSignal(line.s221, 221);
+    s222: SelectableSignal(line.s222, 222);
+    s223: SelectableSignal(line.s223, 223);
+end
+
+svgout id "menu-title"     attr "visibility" value if signal_selection.selected_signal_id != 0: "visible" else "hidden" end;
+svgout id "menu-close-btn" attr "visibility" value if signal_selection.selected_signal_id != 0: "visible" else "hidden" end;
+svgout id "menu-item1"     attr "visibility" value if signal_selection.selected_signal_id != 0: "visible" else "hidden" end;
+svgout id "menu-item2"     attr "visibility" value if signal_selection.selected_signal_id != 0: "visible" else "hidden" end;
+svgout id "menu-item3"     attr "visibility" value if signal_selection.selected_signal_id != 0: "visible" else "hidden" end;
+svgout id "menu-item4"     attr "visibility" value "hidden";
+svgout id "menu-item5"     attr "visibility" value "hidden";
+svgout id "menu-item6"     attr "visibility" value "hidden";
+
+svgout id "menu-title-text" text value "signal " + <string>signal_selection.selected_signal_id;
+svgout id "menu-item1-text" text value if signal_statuses[signal_selection.selected_signal_id][red_failed]:    "repair red lamp"    else "break red lamp"    end;
+svgout id "menu-item2-text" text value if signal_statuses[signal_selection.selected_signal_id][yellow_failed]: "repair yellow lamp" else "break yellow lamp" end;
+svgout id "menu-item3-text" text value if signal_statuses[signal_selection.selected_signal_id][green_failed]:  "repair green lamp"  else "break green lamp"  end;
+
+svgin id "menu-close-btn" event signal_selection.deselect;
+svgin id "menu-item1"     event signal_selection.toggle_red_fail;
+svgin id "menu-item2"     event signal_selection.toggle_yellow_fail;
+svgin id "menu-item3"     event signal_selection.toggle_green_fail;
