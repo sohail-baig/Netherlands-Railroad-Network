@@ -14,8 +14,13 @@ func string aspect_svg_color(Aspect a; bool on):
     end;
 end
 
-func string occupied_svg_color(bool occupied):
-    return if occupied: "yellow" else "lightgray" end;
+// Each train has its own colour (engine and occupied blocks), so you can see which train holds which block.
+func string occupied_svg_color(int[0..2] train):
+    return switch train:
+        case 0: "lightgray"
+        case 1: "#7fb2e5"
+        case 2: "#ec8f8f"
+    end;
 end
 
 func string button_bg_from_enabled(bool enabled):
@@ -149,27 +154,74 @@ group trains:
     t2_inputs: TrainFaultInputs(t2, 2);
 end
 
-// The train and the overhead wire. In line.svg block k is 128 px wide and b1 starts at x = 82.4, so a position (in
-// block lengths) maps to 82.4 + 128 * position. Running down, the drawing is mirrored around the nose.
-func string train_transform(real right_end, left_end; DirectionOfTravel2 dir; bool head_on_loop_block):
-    int block_width_px  = 70;
-    int block_height_px = 74;
-    real first_block_x = 33.4;
+// The train drawing. Block k is 70 px wide and b1 starts at x = 33.4, so a position p (in block lengths) maps to
+// x = 33.4 + 70 * p. The drawing is anchored at the tail and mirrored when running left.
+//
+// A train routed over a loop track follows the diagonal turnout track down to it and back up, instead of jumping:
+// loop_offset is how far (px) the loop rail lies below the main rail at position p.
+func real loop_offset(real p):
+    return if   p <=  6.35: 0.0
+           elif p <   7.0:  74.0 * (p - 6.35) / 0.65    // W1, down to b9
+           elif p <=  8.0:  74.0
+           elif p <   8.66: 74.0 * (8.66 - p) / 0.66    // W2, back up
+           elif p <= 13.35: 0.0
+           elif p <  14.0:  74.0 * (p - 13.35) / 0.65   // W3, down to b17
+           elif p <= 15.0:  74.0
+           elif p <  15.66: 74.0 * (15.66 - p) / 0.66   // W4, back up
+           else 0.0 end;
+end
 
-    int y = 114;
-    if head_on_loop_block:
-        y := y + block_height_px;
-    end
+func string train_transform(real left_end, right_end; DirectionOfTravel2 dir; bool on_loop):
+    real tail = if dir = DIR2_RIGHT: left_end  else right_end end;
+    real nose = if dir = DIR2_RIGHT: right_end else left_end  end;
+    real y_tail = 114 + (if on_loop: loop_offset(tail) else 0.0 end);
+    real y_nose = 114 + (if on_loop: loop_offset(nose) else 0.0 end);
+    // Tilt along the diagonal (degrees; positive turns the nose down).
+    real angle = atan((y_nose - y_tail) / (70 * TRAIN_LENGTH)) * 57.29578;
+    real x = 33.4 + 70 * tail;
 
     return switch dir:
-        case DIR2_LEFT:  fmt("translate(%.2f,%d) scale(-1,1)", first_block_x + block_width_px * left_end,  y)
-        case DIR2_RIGHT: fmt("translate(%.2f,%d)",             first_block_x + block_width_px * right_end, y)
+        case DIR2_RIGHT: fmt("translate(%.2f,%.2f) rotate(%.2f)",             x, y_tail,  angle)
+        case DIR2_LEFT:  fmt("translate(%.2f,%.2f) rotate(%.2f) scale(-1,1)", x, y_tail, -angle)
     end;
 end
 
 group train_positions:
-    svgout id "train-1" attr "transform" value train_transform(t1.left_end, t1.right_end, trains.t1.dir, t1.head_block in {9, 17});
-    svgout id "train-2" attr "transform" value train_transform(t2.left_end, t2.right_end, trains.t2.dir, t2.head_block in {9, 17});
+    svgout id "train-1" attr "transform" value train_transform(t1.left_end, t1.right_end, trains.t1.dir, t1.on_loop_rail);
+    svgout id "train-2" attr "transform" value train_transform(t2.left_end, t2.right_end, trains.t2.dir, t2.on_loop_rail);
+end
+
+// Pantograph, sparks and headlight, on the small train on the track and on the big train in each train's panel.
+group def TrainVisuals(TrainPosition pos; Train t; alg int[1..2] train_id):
+    alg string p = "t" + <string>train_id + "-";
+    alg bool sparking = pos.Running and pos.powered and floor(time * 12) mod 2 = 0;
+    alg bool lit = t.can_move and pos.powered;
+    // Wheels turn with the distance driven.
+    alg real wheel_angle = pos.right_end * 400;
+    alg string turn = fmt("rotate(%.1f)", wheel_angle - 360 * floor(wheel_angle / 360));
+
+    svgout id p + "pantograph" attr "transform" value if pos.powered: "scale(1)" else "translate(0,-2.9) scale(1,0.3) translate(0,2.9)" end;
+    svgout id p + "sparks"     attr "visibility" value if sparking: "visible" else "hidden" end;
+    svgout id p + "headlight"  attr "fill" value if lit: "#fff27a" else "#555555" end;
+
+    svgout id p + "panel-panto"     attr "transform" value if pos.powered: "scale(1)" else "translate(0,-38) scale(1,0.45) translate(0,38)" end;
+    svgout id p + "panel-sparks"    attr "visibility" value if sparking: "visible" else "hidden" end;
+    svgout id p + "panel-wire"      attr "stroke" value wire_color(pos.powered);
+    svgout id p + "panel-beam"      attr "opacity" value if lit: "0.45" else "0.0" end;
+    svgout id p + "panel-headlight" attr "fill" value if lit: "#fff27a" else "#555555" end;
+    svgout id p + "panel-wheel1" attr "transform" value turn;
+    svgout id p + "panel-wheel2" attr "transform" value turn;
+    svgout id p + "panel-wheel3" attr "transform" value turn;
+    svgout id p + "panel-wheel4" attr "transform" value turn;
+    svgout id p + "panel-wheel5" attr "transform" value turn;
+    svgout id p + "panel-wheel6" attr "transform" value turn;
+    svgout id p + "panel-txt" text value fmt("b%d  |  %d km/h  |  %s", pos.head_block, pos.speed_kmh,
+                                             if pos.powered: "pantograph up" else "no power" end);
+end
+
+group train_visuals:
+    t1: TrainVisuals(train_positions.t1, trains.t1, 1);
+    t2: TrainVisuals(train_positions.t2, trains.t2, 2);
 end
 
 func string wire_color(bool energized):
@@ -220,30 +272,30 @@ group line:
     svgout id "lc-status"  text value if lc.proven_closed: "proven closed" else "not closed" end;
     svgout id "lc-road"    attr "fill" value road_color(lc.barriers_up, lc.barriers_down, lc.lights_showing);
 
-    svgout id "b1-occupied"  attr "fill" value occupied_svg_color(b1.is_occupied);
-    svgout id "b2-occupied"  attr "fill" value occupied_svg_color(b2.is_occupied);
-    svgout id "b3-occupied"  attr "fill" value occupied_svg_color(b3.is_occupied);
-    svgout id "b4-occupied"  attr "fill" value occupied_svg_color(b4.is_occupied);
-    svgout id "b5-occupied"  attr "fill" value occupied_svg_color(b5.is_occupied);
-    svgout id "b6-occupied"  attr "fill" value occupied_svg_color(b6.is_occupied);
-    svgout id "b7-occupied"  attr "fill" value occupied_svg_color(b7.is_occupied);
-    svgout id "b8-occupied"  attr "fill" value occupied_svg_color(b8.is_occupied);
-    svgout id "b9-occupied"  attr "fill" value occupied_svg_color(b9.is_occupied);
-    svgout id "b10-occupied" attr "fill" value occupied_svg_color(b10.is_occupied);
-    svgout id "b11-occupied" attr "fill" value occupied_svg_color(b11.is_occupied);
-    svgout id "b12-occupied" attr "fill" value occupied_svg_color(b12.is_occupied);
-    svgout id "b13-occupied" attr "fill" value occupied_svg_color(b13.is_occupied);
-    svgout id "b14-occupied" attr "fill" value occupied_svg_color(b14.is_occupied);
-    svgout id "b15-occupied" attr "fill" value occupied_svg_color(b15.is_occupied);
-    svgout id "b16-occupied" attr "fill" value occupied_svg_color(b16.is_occupied);
-    svgout id "b17-occupied" attr "fill" value occupied_svg_color(b17.is_occupied);
-    svgout id "b18-occupied" attr "fill" value occupied_svg_color(b18.is_occupied);
-    svgout id "b19-occupied" attr "fill" value occupied_svg_color(b19.is_occupied);
-    svgout id "b20-occupied" attr "fill" value occupied_svg_color(b20.is_occupied);
-    svgout id "b21-occupied" attr "fill" value occupied_svg_color(b21.is_occupied);
-    svgout id "b22-occupied" attr "fill" value occupied_svg_color(b22.is_occupied);
-    svgout id "b23-occupied" attr "fill" value occupied_svg_color(b23.is_occupied);
-    svgout id "b24-occupied" attr "fill" value occupied_svg_color(b24.is_occupied);
+    svgout id "b1-occupied"  attr "fill" value occupied_svg_color(b1.train_here);
+    svgout id "b2-occupied"  attr "fill" value occupied_svg_color(b2.train_here);
+    svgout id "b3-occupied"  attr "fill" value occupied_svg_color(b3.train_here);
+    svgout id "b4-occupied"  attr "fill" value occupied_svg_color(b4.train_here);
+    svgout id "b5-occupied"  attr "fill" value occupied_svg_color(b5.train_here);
+    svgout id "b6-occupied"  attr "fill" value occupied_svg_color(b6.train_here);
+    svgout id "b7-occupied"  attr "fill" value occupied_svg_color(b7.train_here);
+    svgout id "b8-occupied"  attr "fill" value occupied_svg_color(b8.train_here);
+    svgout id "b9-occupied"  attr "fill" value occupied_svg_color(b9.train_here);
+    svgout id "b10-occupied" attr "fill" value occupied_svg_color(b10.train_here);
+    svgout id "b11-occupied" attr "fill" value occupied_svg_color(b11.train_here);
+    svgout id "b12-occupied" attr "fill" value occupied_svg_color(b12.train_here);
+    svgout id "b13-occupied" attr "fill" value occupied_svg_color(b13.train_here);
+    svgout id "b14-occupied" attr "fill" value occupied_svg_color(b14.train_here);
+    svgout id "b15-occupied" attr "fill" value occupied_svg_color(b15.train_here);
+    svgout id "b16-occupied" attr "fill" value occupied_svg_color(b16.train_here);
+    svgout id "b17-occupied" attr "fill" value occupied_svg_color(b17.train_here);
+    svgout id "b18-occupied" attr "fill" value occupied_svg_color(b18.train_here);
+    svgout id "b19-occupied" attr "fill" value occupied_svg_color(b19.train_here);
+    svgout id "b20-occupied" attr "fill" value occupied_svg_color(b20.train_here);
+    svgout id "b21-occupied" attr "fill" value occupied_svg_color(b21.train_here);
+    svgout id "b22-occupied" attr "fill" value occupied_svg_color(b22.train_here);
+    svgout id "b23-occupied" attr "fill" value occupied_svg_color(b23.train_here);
+    svgout id "b24-occupied" attr "fill" value occupied_svg_color(b24.train_here);
 
     svgout id "s11-aspect"  attr "fill" value aspect_svg_color(s11.visible_aspect,  s11.any_lamp_on);
     svgout id "s12-aspect"  attr "fill" value aspect_svg_color(s12.visible_aspect,  s12.any_lamp_on);
@@ -570,12 +622,12 @@ group dispatch:
     alg bool b_right_bottom = not b_right_top and not line.b17.is_occupied and station_control.b.left_lock.route != OPEN_TO_BOTTOM;
 
     // Direction locks: towards the waiting train, right-going first when both sides wait.
-    alg bool a_dir_right = heading(line.b1.train_here, line.b1.train_dir, DIR_RIGHT);
-    alg bool a_dir_left  = b8_out_left or b9_out_left;
-    alg bool b_dir_right = b8_out_right or b9_out_right;
-    alg bool b_dir_left  = b16_out_left or b17_out_left;
-    alg bool c_dir_right = b16_out_right or b17_out_right;
-    alg bool c_dir_left  = heading(line.b24.train_here, line.b24.train_dir, DIR_LEFT);
+    alg bool lock_a_right = heading(line.b1.train_here, line.b1.train_dir, DIR_RIGHT);
+    alg bool lock_a_left  = b8_out_left or b9_out_left;
+    alg bool lock_b_right = b8_out_right or b9_out_right;
+    alg bool lock_b_left  = b16_out_left or b17_out_left;
+    alg bool lock_c_right = b16_out_right or b17_out_right;
+    alg bool lock_c_left  = heading(line.b24.train_here, line.b24.train_dir, DIR_LEFT);
 end
 
 group gates:
@@ -605,16 +657,16 @@ group gates:
     end
 
     group b2thru6:
-        lock_right: Gate(line_control.b2thru6_dir_lock.c_lock_going_to_right, dispatch.a_dir_right, "locked-dir-b2-b6-right-btn");
-        lock_left:  Gate(line_control.b2thru6_dir_lock.c_lock_going_to_left,  dispatch.a_dir_left and not dispatch.a_dir_right, "locked-dir-b2-b6-left-btn");
+        lock_right: Gate(line_control.b2thru6_dir_lock.c_lock_going_to_right, dispatch.lock_a_right, "locked-dir-b2-b6-right-btn");
+        lock_left:  Gate(line_control.b2thru6_dir_lock.c_lock_going_to_left,  dispatch.lock_a_left and not dispatch.lock_a_right, "locked-dir-b2-b6-left-btn");
     end
     group b11thru14:
-        lock_right: Gate(line_control.b11thru14_dir_lock.c_lock_going_to_right, dispatch.b_dir_right, "locked-dir-b11-b14-right-btn");
-        lock_left:  Gate(line_control.b11thru14_dir_lock.c_lock_going_to_left,  dispatch.b_dir_left and not dispatch.b_dir_right, "locked-dir-b11-b14-left-btn");
+        lock_right: Gate(line_control.b11thru14_dir_lock.c_lock_going_to_right, dispatch.lock_b_right, "locked-dir-b11-b14-right-btn");
+        lock_left:  Gate(line_control.b11thru14_dir_lock.c_lock_going_to_left,  dispatch.lock_b_left and not dispatch.lock_b_right, "locked-dir-b11-b14-left-btn");
     end
     group b19thru23:
-        lock_right: Gate(line_control.b19thru23_dir_lock.c_lock_going_to_right, dispatch.c_dir_right, "locked-dir-b19-b23-right-btn");
-        lock_left:  Gate(line_control.b19thru23_dir_lock.c_lock_going_to_left,  dispatch.c_dir_left and not dispatch.c_dir_right, "locked-dir-b19-b23-left-btn");
+        lock_right: Gate(line_control.b19thru23_dir_lock.c_lock_going_to_right, dispatch.lock_c_right, "locked-dir-b19-b23-right-btn");
+        lock_left:  Gate(line_control.b19thru23_dir_lock.c_lock_going_to_left,  dispatch.lock_c_left and not dispatch.lock_c_right, "locked-dir-b19-b23-left-btn");
     end
 end
 

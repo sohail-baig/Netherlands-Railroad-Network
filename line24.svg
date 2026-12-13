@@ -2938,12 +2938,67 @@
        y="191"
        style="font-size:11px;font-family:Arial;text-anchor:middle">interlocking: automatic</text>
   </g>
+  <rect id="t1-swatch" x="160" y="468" width="12" height="12" rx="2" style="fill:#185fa5;stroke:#000000;stroke-width:0.5" />
+  <rect id="t2-swatch" x="160" y="523" width="12" height="12" rx="2" style="fill:#a32d2d;stroke:#000000;stroke-width:0.5" />
+  <g id="t1-panel" transform="translate(340,700)">
+    <rect x="-172" y="-96" width="196" height="112" rx="6" style="fill:#f4f3ee;stroke:#b4b2a9;stroke-width:1" />
+    <text id="t1-panel-title" x="-164" y="-80" style="font-size:12px;font-weight:bold;font-family:Arial;fill:#185fa5">Train 1</text>
+    <line id="t1-panel-wire" x1="-168" y1="-72" x2="20" y2="-72" style="stroke:#a06a1a;stroke-width:1.6" />
+    <line x1="-168" y1="2" x2="20" y2="2" style="stroke:#5f5e5a;stroke-width:2.5" />
+    <polygon id="t1-panel-beam" points="4,-22 22,-26 22,-4" style="fill:#fac775;opacity:0.35" />
+    <g id="t1-panel-panto">
+      <line x1="-30" y1="-38" x2="-18" y2="-52" style="stroke:#2c2c2a;stroke-width:2" />
+      <line x1="-18" y1="-52" x2="-36" y2="-66" style="stroke:#2c2c2a;stroke-width:2" />
+      <rect x="-46" y="-69" width="22" height="3" rx="1" style="fill:#2c2c2a" />
+    </g>
+    <g id="t1-panel-sparks" visibility="hidden">
+      <line x1="-35" y1="-69" x2="-42" y2="-76" style="stroke:#ef9f27;stroke-width:1.4" />
+      <line x1="-35" y1="-69" x2="-28" y2="-77" style="stroke:#85b7eb;stroke-width:1.4" />
+      <line x1="-35" y1="-69" x2="-36" y2="-78" style="stroke:#ef9f27;stroke-width:1.4" />
+    </g>
+    <rect x="-150" y="-36" width="46" height="30" rx="4" style="fill:#ef9f27;stroke:#854f0b;stroke-width:0.5" />
+    <rect x="-100" y="-36" width="46" height="30" rx="4" style="fill:#ef9f27;stroke:#854f0b;stroke-width:0.5" />
+    <rect x="-150" y="-14" width="96" height="4" style="fill:#185fa5" />
+    <path id="t1-panel-engine" d="M-50 -38 L-10 -38 Q4 -36 6 -20 L6 -6 L-50 -6 Z" style="fill:#185fa5" />
+    <path d="M-12 -34 Q0 -32 2 -22 L-12 -22 Z" style="fill:#b5d4f4" />
+    <rect x="-44" y="-16" width="44" height="4" style="fill:#fac775" />
+    <circle id="t1-panel-headlight" cx="3" cy="-12" r="2.5" style="fill:#555555" />
+    <g style="fill:#faeeda"><rect x="-146" y="-31" width="8" height="9" rx="1.5"/><rect x="-134" y="-31" width="8" height="9" rx="1.5"/><rect x="-122" y="-31" width="8" height="9" rx="1.5"/><rect x="-110" y="-31" width="8" height="9" rx="1.5"/><rect x="-96" y="-31" width="8" height="9" rx="1.5"/><rect x="-84" y="-31" width="8" height="9" rx="1.5"/><rect x="-72" y="-31" width="8" height="9" rx="1.5"/><rect x="-60" y="-31" width="8" height="9" rx="1.5"/></g>
+    <g transform="translate(-142,-3)"><g id="t1-panel-wheel1"><circle r="5" fill="#444441"/><line x1="-4" y1="0" x2="4" y2="0" stroke="#d3d1c7" stroke-width="1.2"/><line x1="0" y1="-4" x2="0" y2="4" stroke="#d3d1c7" stroke-width="1.2"/></g></g><g transform="translate(-112,-3)"><g id="t1-panel-wheel2"><circle r="5" fill="#444441"/><line x1="-4" y1="0" x2="4" y2="0" stroke="#d3d1c7" stroke-width="1.2"/><line x1="0" y1="-4" x2="0" y2="4" stroke="#d3d1c7" stroke-width="1.2"/></g></g><g transform="translate(-96,-3)"><g id="t1-panel-wheel3"><circle r="5" fill="#444441"/><line x1="-4" y1="0" x2="4" y2="0" stroke="#d3d1c7" stroke-width="1.2"/><line x1="0" y1="-4" x2="0" y2="4" stroke="#d3d1c7" stroke-width="1.2"/></g></g><g transform="translate(-62,-3)"><g id="t1-panel-wheel4"><circle r="5" fill="#444441"/><line x1="-4" y1="0" x2="4" y2="0" stroke="#d3d1c7" stroke-width="1.2"/><line x1="0" y1="-4" x2="0" y2="4" stroke="#d3d1c7" stroke-width="1.2"/></g></g><g transform="translate(-40,-3)"><g id="t1-panel-wheel5"><circle r="5" fill="#444441"/><line x1="-4" y1="0" x2="4" y2="0" stroke="#d3d1c7" stroke-width="1.2"/><line x1="0" y1="-4" x2="0" y2="4" stroke="#d3d1c7" stroke-width="1.2"/></g></g><g transform="translate(-6,-3)"><g id="t1-panel-wheel6"><circle r="5" fill="#444441"/><line x1="-4" y1="0" x2="4" y2="0" stroke="#d3d1c7" stroke-width="1.2"/><line x1="0" y1="-4" x2="0" y2="4" stroke="#d3d1c7" stroke-width="1.2"/></g></g>
+    <text id="t1-panel-txt" x="-164" y="12" style="font-size:10px;font-family:Arial">-</text>
+  </g>
+  <g id="t2-panel" transform="translate(560,700)">
+    <rect x="-172" y="-96" width="196" height="112" rx="6" style="fill:#f4f3ee;stroke:#b4b2a9;stroke-width:1" />
+    <text id="t2-panel-title" x="-164" y="-80" style="font-size:12px;font-weight:bold;font-family:Arial;fill:#a32d2d">Train 2</text>
+    <line id="t2-panel-wire" x1="-168" y1="-72" x2="20" y2="-72" style="stroke:#a06a1a;stroke-width:1.6" />
+    <line x1="-168" y1="2" x2="20" y2="2" style="stroke:#5f5e5a;stroke-width:2.5" />
+    <polygon id="t2-panel-beam" points="4,-22 22,-26 22,-4" style="fill:#fac775;opacity:0.35" />
+    <g id="t2-panel-panto">
+      <line x1="-30" y1="-38" x2="-18" y2="-52" style="stroke:#2c2c2a;stroke-width:2" />
+      <line x1="-18" y1="-52" x2="-36" y2="-66" style="stroke:#2c2c2a;stroke-width:2" />
+      <rect x="-46" y="-69" width="22" height="3" rx="1" style="fill:#2c2c2a" />
+    </g>
+    <g id="t2-panel-sparks" visibility="hidden">
+      <line x1="-35" y1="-69" x2="-42" y2="-76" style="stroke:#ef9f27;stroke-width:1.4" />
+      <line x1="-35" y1="-69" x2="-28" y2="-77" style="stroke:#85b7eb;stroke-width:1.4" />
+      <line x1="-35" y1="-69" x2="-36" y2="-78" style="stroke:#ef9f27;stroke-width:1.4" />
+    </g>
+    <rect x="-150" y="-36" width="46" height="30" rx="4" style="fill:#ef9f27;stroke:#854f0b;stroke-width:0.5" />
+    <rect x="-100" y="-36" width="46" height="30" rx="4" style="fill:#ef9f27;stroke:#854f0b;stroke-width:0.5" />
+    <rect x="-150" y="-14" width="96" height="4" style="fill:#a32d2d" />
+    <path id="t2-panel-engine" d="M-50 -38 L-10 -38 Q4 -36 6 -20 L6 -6 L-50 -6 Z" style="fill:#a32d2d" />
+    <path d="M-12 -34 Q0 -32 2 -22 L-12 -22 Z" style="fill:#b5d4f4" />
+    <rect x="-44" y="-16" width="44" height="4" style="fill:#fac775" />
+    <circle id="t2-panel-headlight" cx="3" cy="-12" r="2.5" style="fill:#555555" />
+    <g style="fill:#faeeda"><rect x="-146" y="-31" width="8" height="9" rx="1.5"/><rect x="-134" y="-31" width="8" height="9" rx="1.5"/><rect x="-122" y="-31" width="8" height="9" rx="1.5"/><rect x="-110" y="-31" width="8" height="9" rx="1.5"/><rect x="-96" y="-31" width="8" height="9" rx="1.5"/><rect x="-84" y="-31" width="8" height="9" rx="1.5"/><rect x="-72" y="-31" width="8" height="9" rx="1.5"/><rect x="-60" y="-31" width="8" height="9" rx="1.5"/></g>
+    <g transform="translate(-142,-3)"><g id="t2-panel-wheel1"><circle r="5" fill="#444441"/><line x1="-4" y1="0" x2="4" y2="0" stroke="#d3d1c7" stroke-width="1.2"/><line x1="0" y1="-4" x2="0" y2="4" stroke="#d3d1c7" stroke-width="1.2"/></g></g><g transform="translate(-112,-3)"><g id="t2-panel-wheel2"><circle r="5" fill="#444441"/><line x1="-4" y1="0" x2="4" y2="0" stroke="#d3d1c7" stroke-width="1.2"/><line x1="0" y1="-4" x2="0" y2="4" stroke="#d3d1c7" stroke-width="1.2"/></g></g><g transform="translate(-96,-3)"><g id="t2-panel-wheel3"><circle r="5" fill="#444441"/><line x1="-4" y1="0" x2="4" y2="0" stroke="#d3d1c7" stroke-width="1.2"/><line x1="0" y1="-4" x2="0" y2="4" stroke="#d3d1c7" stroke-width="1.2"/></g></g><g transform="translate(-62,-3)"><g id="t2-panel-wheel4"><circle r="5" fill="#444441"/><line x1="-4" y1="0" x2="4" y2="0" stroke="#d3d1c7" stroke-width="1.2"/><line x1="0" y1="-4" x2="0" y2="4" stroke="#d3d1c7" stroke-width="1.2"/></g></g><g transform="translate(-40,-3)"><g id="t2-panel-wheel5"><circle r="5" fill="#444441"/><line x1="-4" y1="0" x2="4" y2="0" stroke="#d3d1c7" stroke-width="1.2"/><line x1="0" y1="-4" x2="0" y2="4" stroke="#d3d1c7" stroke-width="1.2"/></g></g><g transform="translate(-6,-3)"><g id="t2-panel-wheel6"><circle r="5" fill="#444441"/><line x1="-4" y1="0" x2="4" y2="0" stroke="#d3d1c7" stroke-width="1.2"/><line x1="0" y1="-4" x2="0" y2="4" stroke="#d3d1c7" stroke-width="1.2"/></g></g>
+    <text id="t2-panel-txt" x="-164" y="12" style="font-size:10px;font-family:Arial">-</text>
+  </g>
   <g
      id="train-1"
-     style="stroke-width:0.999997"
-     transform="translate(11.3001,113.43409)">
+     style="stroke-width:0.999997">
     <g
-       id="train-pantograph-1"
+       id="t1-pantograph"
        style="fill:none;stroke:#2c2c2a;stroke-width:0.999997">
       <path
          id="line6"
@@ -2959,7 +3014,7 @@
          d="m 15.7124,-4.027 h 2.874 v 0.571 h -2.874 z" />
     </g>
     <g
-       id="train-sparks-7"
+       id="t1-sparks"
        style="stroke-width:0.900005"
        visibility="hidden">
       <path
@@ -2998,13 +3053,13 @@
     <path
        d="m 14.9652,-2.886 h 5.9205 c 1.3413,0.379 2.1077,1.425 2.2992,3.136 v 1.426 h -8.2197 z"
        style="fill:#185fa5;stroke-width:0.999997"
-       id="path14" />
+       id="t1-engine" />
     <path
        d="m 20.3109,-2.316 c 1.3412,0.304 2.1268,1.064 2.3568,2.281 h -2.3568 z"
        style="fill:#b5d4f4;stroke-width:0.999997"
        id="path15" />
     <path
-       id="train-headlight-4"
+       id="t1-headlight"
        style="fill:#555555;stroke-width:0.999997"
        d="m 23.2999,0.934 c 0,0.136 -0.0544,0.266 -0.1515,0.363 -0.097,0.096 -0.2287,0.151 -0.3659,0.151 -0.1372,0 -0.2687,-0.055 -0.3657,-0.151 C 22.3197,1.2 22.2653,1.07 22.2653,0.934 c 0,-0.283 0.2316,-0.513 0.5172,-0.513 0.2858,0 0.5174,0.23 0.5174,0.513 z" />
     <g
@@ -3038,10 +3093,9 @@
   </g>
   <g
      id="train-2"
-     style="stroke-width:0.999997"
-     transform="translate(11.3001,113.43409)">
+     style="stroke-width:0.999997">
     <g
-       id="g25"
+       id="t2-pantograph"
        style="fill:none;stroke:#2c2c2a;stroke-width:0.999997">
       <path
          id="path23"
@@ -3057,7 +3111,7 @@
          d="m 15.7124,-4.027 h 2.874 v 0.571 h -2.874 z" />
     </g>
     <g
-       id="g27"
+       id="t2-sparks"
        style="stroke-width:0.900005"
        visibility="hidden">
       <path
@@ -3095,14 +3149,14 @@
        d="m 11.8612,-1.461 h 1.437 v 1.141 h -1.437 z" />
     <path
        d="m 14.9652,-2.886 h 5.9205 c 1.3413,0.379 2.1077,1.425 2.2992,3.136 v 1.426 h -8.2197 z"
-       style="fill:#185fa5;stroke-width:0.999997"
-       id="path34" />
+       style="fill:#a32d2d;stroke-width:0.999997"
+       id="t2-engine" />
     <path
        d="m 20.3109,-2.316 c 1.3412,0.304 2.1268,1.064 2.3568,2.281 h -2.3568 z"
        style="fill:#b5d4f4;stroke-width:0.999997"
        id="path35" />
     <path
-       id="path36"
+       id="t2-headlight"
        style="fill:#555555;stroke-width:0.999997"
        d="m 23.2999,0.934 c 0,0.136 -0.0544,0.266 -0.1515,0.363 -0.097,0.096 -0.2287,0.151 -0.3659,0.151 -0.1372,0 -0.2687,-0.055 -0.3657,-0.151 C 22.3197,1.2 22.2653,1.07 22.2653,0.934 c 0,-0.283 0.2316,-0.513 0.5172,-0.513 0.2858,0 0.5174,0.23 0.5174,0.513 z" />
     <g
