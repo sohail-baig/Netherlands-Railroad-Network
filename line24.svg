@@ -47,6 +47,20 @@
      x2="599.61981"
      y2="183.38525"
      style="stroke:#a06a1a;stroke-width:1.2" />
+  <line
+     id="cat-station-a-w1"
+     x1="482.65"
+     y1="108.56271"
+     x2="529.16"
+     y2="183.38525"
+     style="stroke:#a06a1a;stroke-width:1.2" />
+  <line
+     id="cat-station-a-w2"
+     x1="635.35"
+     y1="108.56271"
+     x2="588.84"
+     y2="183.38525"
+     style="stroke:#a06a1a;stroke-width:1.2" />
   <rect
      id="b1-cell"
      x="34"
@@ -382,6 +396,20 @@
      x1="1008.3802"
      y1="183.38525"
      x2="1089.6198"
+     y2="183.38525"
+     style="stroke:#a06a1a;stroke-width:1.2" />
+  <line
+     id="cat-station-b-w3"
+     x1="972.65"
+     y1="108.56271"
+     x2="1019.16"
+     y2="183.38525"
+     style="stroke:#a06a1a;stroke-width:1.2" />
+  <line
+     id="cat-station-b-w4"
+     x1="1125.35"
+     y1="108.56271"
+     x2="1078.84"
      y2="183.38525"
      style="stroke:#a06a1a;stroke-width:1.2" />
   <rect

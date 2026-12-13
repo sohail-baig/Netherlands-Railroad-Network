@@ -245,9 +245,13 @@ group line:
     svgout id "cat-b1-to-b6"         attr "stroke" value wire_color(cat_b1thru6.energized);
     svgout id "cat-station-a-top"    attr "stroke" value wire_color(cat_station_a.energized);
     svgout id "cat-station-a-bottom" attr "stroke" value wire_color(cat_station_a.energized);
+    svgout id "cat-station-a-w1"     attr "stroke" value wire_color(cat_station_a.energized);
+    svgout id "cat-station-a-w2"     attr "stroke" value wire_color(cat_station_a.energized);
     svgout id "cat-b11-to-b14"       attr "stroke" value wire_color(cat_b11thru14.energized);
     svgout id "cat-station-b-top"    attr "stroke" value wire_color(cat_station_b.energized);
     svgout id "cat-station-b-bottom" attr "stroke" value wire_color(cat_station_b.energized);
+    svgout id "cat-station-b-w3"     attr "stroke" value wire_color(cat_station_b.energized);
+    svgout id "cat-station-b-w4"     attr "stroke" value wire_color(cat_station_b.energized);
     svgout id "cat-b19-to-b24"       attr "stroke" value wire_color(cat_b19thru24.energized);
 
     w1_controls: TurnoutControls(w1, 1);
