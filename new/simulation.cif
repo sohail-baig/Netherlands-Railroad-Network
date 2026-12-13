@@ -142,6 +142,10 @@ group trains:
     t2_inputs: TrainFaultInputs(t2, 2);
 end
 
+func string wire_color(bool energized):
+    return if energized: "#a06a1a" else "lightgray" end;
+end
+
 group line:
 
     cat_b1thru6:   CatenarySection();
@@ -150,11 +154,19 @@ group line:
     cat_station_b: CatenarySection();
     cat_b19thru24: CatenarySection();
 
-    cat_b1thru6_trip_btn:   CatenaryTripButton(cat_b1thru6, "b1thru6", "b1-b6");
+    cat_b1thru6_trip_btn:   CatenaryTripButton(cat_b1thru6,   "b1thru6",   "b1-b6");
     cat_station_a_trip_btn: CatenaryTripButton(cat_station_a, "station-a", "station A");
     cat_b11thru14_trip_btn: CatenaryTripButton(cat_b11thru14, "b11thru14", "b11-b14");
     cat_station_b_trip_btn: CatenaryTripButton(cat_station_b, "station-b", "station B");
     cat_b19thru24_trip_btn: CatenaryTripButton(cat_b19thru24, "b19thru24", "b19-b24");
+
+    svgout id "cat-b1-to-b6"         attr "stroke" value wire_color(cat_b1thru6.energized);
+    svgout id "cat-station-a-top"    attr "stroke" value wire_color(cat_station_a.energized);
+    svgout id "cat-station-a-bottom" attr "stroke" value wire_color(cat_station_a.energized);
+    svgout id "cat-b11-to-b14"       attr "stroke" value wire_color(cat_b11thru14.energized);
+    svgout id "cat-station-b-top"    attr "stroke" value wire_color(cat_station_b.energized);
+    svgout id "cat-station-b-bottom" attr "stroke" value wire_color(cat_station_b.energized);
+    svgout id "cat-b19-to-b24"       attr "stroke" value wire_color(cat_b19thru24.energized);
 
     w1_controls: TurnoutControls(w1, 1);
     w2_controls: TurnoutControls(w2, 2);
