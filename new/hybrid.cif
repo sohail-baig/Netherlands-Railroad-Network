@@ -328,6 +328,10 @@ plant def TrainPosition(alg int[1..2] train_id; alg real initial_right_end_pos; 
         elif t.dir = DIR2_LEFT  and next_boundary >  0: in_block[left_of_head_block - 1]
         else false end;
 
+    // Somewhere to drive to once started: the signal ahead shows proceed, or there is still room in front of it (a
+    // train stopped by a fault can be halfway into a block, before the route out of that block can be set).
+    alg bool way_ahead = signal_ahead_clear or crossing or to_boundary > STOP_GAP;
+
     // A faulty or unpowered train stops on the spot; otherwise it runs until it reaches a boundary it may not pass.
     alg bool go = t.can_move and powered and (may_cross or crossing or to_boundary > STOP_GAP);
 

@@ -700,7 +700,7 @@ group turnout_gates:
 end
 
 // The drivers: stand still (so locks can be released around the train) while held at a red signal, and only start
-// once the signal in front shows proceed. A trip ends at the far end of the line: the train turns round there and
+// once it has somewhere to go (see TrainPosition.way_ahead). A trip ends at the far end of the line: the train turns round there and
 // waits until its start button is clicked.
 plant def Driver(Train t; TrainPosition pos; alg int[1..2] train_id):
     event start_trip;
@@ -714,7 +714,7 @@ plant def Driver(Train t; TrainPosition pos; alg int[1..2] train_id):
         initial;
         marked;
         edge t.drive.c_stop    when pos.Stopped;
-        edge t.drive.c_start   when pos.signal_ahead_clear and trip_allowed;
+        edge t.drive.c_start   when pos.way_ahead and trip_allowed;
         edge t.drive.c_reverse do trip_allowed := false;
         edge start_trip        when not trip_allowed do trip_allowed := true;
 end
