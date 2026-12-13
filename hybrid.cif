@@ -534,3 +534,22 @@ group train_detectors:
     t1: TrainDetectors(train_positions.t1, 1);
     t2: TrainDetectors(train_positions.t2, 2);
 end
+
+// The drivers: only start once there is somewhere to go (see TrainPosition.way_ahead). A trip ends at the end of the
+// line: the train turns round there and waits until the next trip is started (a button in the simulation).
+plant def Driver(Train t; TrainPosition pos):
+    event start_trip;
+    disc bool trip_allowed = true;
+
+    location:
+        initial;
+        marked;
+        edge t.drive.c_start   when pos.way_ahead and trip_allowed;
+        edge t.drive.c_reverse do trip_allowed := false;
+        edge start_trip        when not trip_allowed do trip_allowed := true;
+end
+
+group drivers:
+    t1: Driver(trains.t1, train_positions.t1);
+    t2: Driver(trains.t2, train_positions.t2);
+end
