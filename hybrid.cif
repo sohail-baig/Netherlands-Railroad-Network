@@ -347,7 +347,8 @@ plant def TrainPosition(alg int[1..2] train_id; alg real initial_right_end_pos; 
 
     location Running:
         equation right_end' = if t.dir = DIR2_LEFT: -speed else speed end;
-        edge when not go goto Stopped;
+        // A fault stops the driver (drive Standing), so the train stops too.
+        edge when not go or not t.can_move goto Stopped;
         // Read the signal just before passing it: closer than STOP_GAP, so only a train that may pass gets here, and
         // before the block behind it is entered and the signal drops to red. A signal that dropped to red at the last
         // moment counts as yellow (it is passed anyway, so drive carefully).

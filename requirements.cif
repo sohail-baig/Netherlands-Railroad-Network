@@ -33,6 +33,17 @@ group def SignalController(Signal phys; alg bool free; alg Aspect next_visible; 
 
 end
 
+// The level crossing closes for a train heading towards it (approaching) and stays closed while one is on it.
+group def LevelCrossingController(LevelCrossing phys; alg bool approaching, on_crossing):
+
+    // Pre-signalling: road users get the lights first, then the barriers come down (the time is in hybrid.cif).
+    requirement phys.lights.c_on      needs approaching;
+    requirement phys.barriers.c_lower needs phys.lights.Flashing and approaching;
+    requirement phys.barriers.c_raise needs not approaching and not on_crossing;
+    requirement phys.lights.c_off     needs phys.barriers.Up and not approaching and not on_crossing;
+
+end
+
 group def TurnoutController(Turnout phys; Block sec; DirectionLocker locker):
 
     requirement locker.c_release needs sec.Free;
@@ -57,22 +68,24 @@ group line_control:
     // station track sections.
     requirement b2thru6_dir_lock.c_release needs line.s11.visible_aspect != RED => (line.b1.Free or line.b1.train_stopped);
 
-    requirement b2thru6_dir_lock.c_release needs line.b2.Free or line.b2.train_stopped;
-    requirement b2thru6_dir_lock.c_release needs line.b3.Free or line.b3.train_stopped;
-    requirement b2thru6_dir_lock.c_release needs line.b4.Free or line.b4.train_stopped;
-    requirement b2thru6_dir_lock.c_release needs line.b5.Free or line.b5.train_stopped;
-    requirement b2thru6_dir_lock.c_release needs line.b6.Free or line.b6.train_stopped;
+    // Inside the section a train must not count as 'stopped': a lock released around a standing train (a fault, a red
+    // signal) could be set the other way and leave it facing an opposing train.
+    requirement b2thru6_dir_lock.c_release needs line.b2.Free;
+    requirement b2thru6_dir_lock.c_release needs line.b3.Free;
+    requirement b2thru6_dir_lock.c_release needs line.b4.Free;
+    requirement b2thru6_dir_lock.c_release needs line.b5.Free;
+    requirement b2thru6_dir_lock.c_release needs line.b6.Free;
 
-    requirement b11thru14_dir_lock.c_release needs line.b11.Free or line.b11.train_stopped;
-    requirement b11thru14_dir_lock.c_release needs line.b12.Free or line.b12.train_stopped;
-    requirement b11thru14_dir_lock.c_release needs line.b13.Free or line.b13.train_stopped;
-    requirement b11thru14_dir_lock.c_release needs line.b14.Free or line.b14.train_stopped;
+    requirement b11thru14_dir_lock.c_release needs line.b11.Free;
+    requirement b11thru14_dir_lock.c_release needs line.b12.Free;
+    requirement b11thru14_dir_lock.c_release needs line.b13.Free;
+    requirement b11thru14_dir_lock.c_release needs line.b14.Free;
 
-    requirement b19thru23_dir_lock.c_release needs line.b19.Free or line.b19.train_stopped;
-    requirement b19thru23_dir_lock.c_release needs line.b20.Free or line.b20.train_stopped;
-    requirement b19thru23_dir_lock.c_release needs line.b21.Free or line.b21.train_stopped;
-    requirement b19thru23_dir_lock.c_release needs line.b22.Free or line.b22.train_stopped;
-    requirement b19thru23_dir_lock.c_release needs line.b23.Free or line.b23.train_stopped;
+    requirement b19thru23_dir_lock.c_release needs line.b19.Free;
+    requirement b19thru23_dir_lock.c_release needs line.b20.Free;
+    requirement b19thru23_dir_lock.c_release needs line.b21.Free;
+    requirement b19thru23_dir_lock.c_release needs line.b22.Free;
+    requirement b19thru23_dir_lock.c_release needs line.b23.Free;
 
     // Similar story to the one for b2thru6_dir_lock.
     requirement b19thru23_dir_lock.c_release needs line.s223.visible_aspect != RED => (line.b24.Free or line.b24.train_stopped);
@@ -166,6 +179,10 @@ group line_control:
         s12:  SignalController(line.s12, line.b3.Free, line.s13.visible_aspect, b2thru6_dir_lock.locked_direction != DIR_LEFT);
         s11:  SignalController(line.s11, line.b2.Free, line.s12.visible_aspect, b2thru6_dir_lock.locked_direction = DIR_RIGHT);
     end
+end
+
+group level_crossing_control:
+    lc: LevelCrossingController(line.lc, line.b11.train_dir = DIR_RIGHT or line.b13.train_dir = DIR_LEFT, line.b12.Occupied);
 end
 
 group train_control:
