@@ -4,7 +4,7 @@
 //
 // Positions are measured in block lengths from the down end: block k covers [k - 1, k].
 const real TRAIN_LENGTH = 0.3;
-const real STOP_GAP = 0.02;     // a train that may not pass the next boundary stops this far in front of it
+const real STOP_GAP = 0.1;     // a train that may not pass the next boundary stops this far in front of it
 const real FULL_SPEED = 1.0;    // block lengths per second at the highest speed limit (14)
 
 enum DirectionOfTravel = DIR_NONE, DIR_LEFT, DIR_RIGHT;
@@ -211,31 +211,31 @@ plant def TrainPosition(alg int[1..2] train_id; alg real initial_right_end_pos; 
         /* b23 */ line.s223.visible_aspect != RED,
         /* b24 */ false
     ];
-    alg list[24] bool occupied = [
-        line.b1.is_occupied,
-        line.b2.is_occupied,
-        line.b3.is_occupied,
-        line.b4.is_occupied,
-        line.b5.is_occupied,
-        line.b6.is_occupied,
-        line.b7.is_occupied,
-        line.b8.is_occupied,
-        line.b9.is_occupied,
-        line.b10.is_occupied,
-        line.b11.is_occupied,
-        line.b12.is_occupied,
-        line.b13.is_occupied,
-        line.b14.is_occupied,
-        line.b15.is_occupied,
-        line.b16.is_occupied,
-        line.b17.is_occupied,
-        line.b18.is_occupied,
-        line.b19.is_occupied,
-        line.b20.is_occupied,
-        line.b21.is_occupied,
-        line.b22.is_occupied,
-        line.b23.is_occupied,
-        line.b24.is_occupied
+    alg list[24] bool in_block = [
+        line.b1.train_here = train_id,
+        line.b2.train_here = train_id,
+        line.b3.train_here = train_id,
+        line.b4.train_here = train_id,
+        line.b5.train_here = train_id,
+        line.b6.train_here = train_id,
+        line.b7.train_here = train_id,
+        line.b8.train_here = train_id,
+        line.b9.train_here = train_id,
+        line.b10.train_here = train_id,
+        line.b11.train_here = train_id,
+        line.b12.train_here = train_id,
+        line.b13.train_here = train_id,
+        line.b14.train_here = train_id,
+        line.b15.train_here = train_id,
+        line.b16.train_here = train_id,
+        line.b17.train_here = train_id,
+        line.b18.train_here = train_id,
+        line.b19.train_here = train_id,
+        line.b20.train_here = train_id,
+        line.b21.train_here = train_id,
+        line.b22.train_here = train_id,
+        line.b23.train_here = train_id,
+        line.b24.train_here = train_id
     ];
     alg list[24] bool catenary_ok = [
         line.b1.is_energized,
@@ -293,12 +293,12 @@ plant def TrainPosition(alg int[1..2] train_id; alg real initial_right_end_pos; 
     alg int head_block = head_block_from_next_boundary(t.dir, next_boundary, on_loop_rail);
     // The block to the right of the block the head is in.
     alg int right_of_head_block = head_block_from_next_boundary(t.dir, next_boundary + 1, on_loop_rail);
-    alg int left_of_head_block = head_block_from_next_boundary(t.dir, next_boundary - 1, on_loop_rail);
+    alg int left_of_head_block  = head_block_from_next_boundary(t.dir, next_boundary - 1, on_loop_rail);
 
     // Same conditions as the plant uses for detecting the train in the next block (signal, health, power).
     alg bool may_cross =
-        if t.dir = DIR2_RIGHT and next_boundary < 22: offers_to_right[head_block - 1] and entry_from_left_ok[right_of_head_block - 1]
-        elif t.dir = DIR2_LEFT and next_boundary > 0: offers_to_left[head_block - 1] and entry_from_right_ok[left_of_head_block - 1]
+        if t.dir   = DIR2_RIGHT and next_boundary < 22: offers_to_right[head_block - 1] and entry_from_left_ok[right_of_head_block - 1]
+        elif t.dir = DIR2_LEFT  and next_boundary >  0: offers_to_left[head_block - 1]  and entry_from_right_ok[left_of_head_block - 1]
         else false end;
 
     alg bool powered = catenary_ok[head_block - 1];
@@ -309,8 +309,8 @@ plant def TrainPosition(alg int[1..2] train_id; alg real initial_right_end_pos; 
 
     // The block ahead has already detected the head: the train is crossing and must not stop halfway.
     alg bool crossing =
-        if t.dir = DIR2_RIGHT  and next_boundary < 22: occupied[right_of_head_block - 1]
-        elif t.dir = DIR2_LEFT and next_boundary >  0: occupied[left_of_head_block - 1]
+        if t.dir = DIR2_RIGHT  and next_boundary < 22: in_block[right_of_head_block - 1]
+        elif t.dir = DIR2_LEFT and next_boundary >  0: in_block[left_of_head_block - 1]
         else false end;
 
     // A faulty or unpowered train stops on the spot; otherwise it runs until it reaches a boundary it may not pass.
@@ -363,7 +363,7 @@ end
 
 group train_positions:
     t1: TrainPosition(1,  0.9,  1, trains.t1);
-    t2: TrainPosition(2, 21.1, 21, trains.t2);
+    t2: TrainPosition(2, 21.4, 21, trains.t2);
 end
 
 group def SignalLamp():

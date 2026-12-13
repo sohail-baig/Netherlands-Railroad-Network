@@ -142,6 +142,29 @@ group trains:
     t2_inputs: TrainFaultInputs(t2, 2);
 end
 
+// The train and the overhead wire. In line.svg block k is 128 px wide and b1 starts at x = 82.4, so a position (in
+// block lengths) maps to 82.4 + 128 * position. Running down, the drawing is mirrored around the nose.
+func string train_transform(real right_end, left_end; DirectionOfTravel2 dir; bool head_on_loop_block):
+    int block_width_px  = 70;
+    int block_height_px = 74;
+    real first_block_x = 33.4;
+
+    int y = 114;
+    if head_on_loop_block:
+        y := y + block_height_px;
+    end
+
+    return switch dir:
+        case DIR2_LEFT:  fmt("translate(%.2f,%d) scale(-1,1)", first_block_x + block_width_px * left_end,  y)
+        case DIR2_RIGHT: fmt("translate(%.2f,%d)",             first_block_x + block_width_px * right_end, y)
+    end;
+end
+
+group train_positions:
+    svgout id "train-1" attr "transform" value train_transform(t1.left_end, t1.right_end, trains.t1.dir, t1.head_block in {9, 17});
+    svgout id "train-2" attr "transform" value train_transform(t2.left_end, t2.right_end, trains.t2.dir, t2.head_block in {9, 17});
+end
+
 func string wire_color(bool energized):
     return if energized: "#a06a1a" else "lightgray" end;
 end
