@@ -333,13 +333,13 @@ plant def TrainPosition(alg int[1..2] train_id; alg real initial_right_end_pos; 
     alg bool way_ahead = signal_ahead_clear or crossing or to_boundary > STOP_GAP;
 
     // A faulty or unpowered train stops on the spot; otherwise it runs until it reaches a boundary it may not pass.
-    alg bool go = t.can_move and powered and (may_cross or crossing or to_boundary > STOP_GAP);
+    alg bool go = powered and (may_cross or crossing or to_boundary > STOP_GAP);
 
     location Stopped:
         initial;
         marked;
         equation right_end' = 0.0;
-        edge when go goto Running;
+        edge t.drive.c_start when go goto Running;
         // The driver only stops for good once the train has run up to the end of the station track.
         edge t.drive.c_stop when to_boundary <= STOP_GAP;
         // Turning round: the head moves to the other end of the train, so the boundary in front changes too.

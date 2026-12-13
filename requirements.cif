@@ -178,8 +178,8 @@ group train_control:
         (line.b1.train_here  = 2 and line.b1.train_wholly_here  and trains.t2.dir = DIR2_LEFT) or
         (line.b24.train_here = 2 and line.b24.train_wholly_here and trains.t2.dir = DIR2_RIGHT);
 
-    requirement {trains.t1.drive.c_reverse, trains.t1.drive.c_stop} needs t1_needs_reverse;
-    requirement {trains.t2.drive.c_reverse, trains.t2.drive.c_stop} needs t2_needs_reverse;
+    requirement trains.t1.drive.c_reverse needs t1_needs_reverse;
+    requirement trains.t2.drive.c_reverse needs t2_needs_reverse;
     requirement trains.t1.drive.c_start needs not t1_needs_reverse;
     requirement trains.t2.drive.c_start needs not t2_needs_reverse;
 

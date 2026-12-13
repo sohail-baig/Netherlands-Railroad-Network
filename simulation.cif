@@ -39,10 +39,6 @@ group def AutoDirectionLockRelease():
     uncontrollable u_release_request;
 end
 
-group def AutoStationSideRouteRelease():
-    uncontrollable u_release_request;
-end
-
 group def AutoStationSideRouteLockRelease():
     uncontrollable u_release_request;
 end
@@ -569,6 +565,7 @@ svgout id "interlocking-mode-btn-bg" attr "fill" value if interlocking.Automatic
 plant def Gate(event e; alg bool auto_ok; alg string btn_id):
     event click;
 
+    cont time_since_request der if requested: 1 else 0 end;
     disc bool requested = false;
 
     svgin id btn_id event click;
@@ -576,10 +573,13 @@ plant def Gate(event e; alg bool auto_ok; alg string btn_id):
     location:
         initial;
         marked;
-        edge click when interlocking.Manual do requested := true;
+        edge click when interlocking.Manual do requested := true, time_since_request := 0;
         edge e when if interlocking.Manual: requested else auto_ok end do requested := false;
         // A request left over from manual mode must not fire later by surprise.
         edge interlocking.toggle_mode do requested := false;
+        // Time has passed, meaning that the request could not immediately be fulfilled. So we cancel it, because
+        // otherwise we get weird behavior.
+        edge when interlocking.Manual and requested and time_since_request > 0 do requested := false;
 end
 
 func bool heading(int[0..2] train; DirectionOfTravel train_dir, dir):
@@ -717,7 +717,6 @@ plant def Driver(Train t; TrainPosition pos; alg int[1..2] train_id):
     location:
         initial;
         marked;
-        edge t.drive.c_stop    when pos.Stopped;
         edge t.drive.c_start   when pos.way_ahead and trip_allowed;
         edge t.drive.c_reverse do trip_allowed := false;
         edge start_trip        when not trip_allowed do trip_allowed := true;
