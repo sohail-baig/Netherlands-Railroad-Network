@@ -1,6 +1,7 @@
 svgfile "line24.svg";
 
 import "hybrid.cif";
+import "automatic_interlocking.cif";
 
 func string aspect_svg_color(Aspect a; bool on):
     return if on:
@@ -85,9 +86,9 @@ group line_control:
     b11thru14_dir_lock_auto_release: AutoDirectionLockRelease();
     b19thru23_dir_lock_auto_release: AutoDirectionLockRelease();
 
-    b2thru6_dir_lock_controls:   DirectionLockControls(b2thru6_dir_lock,   b2thru6_dir_lock_auto_release,    2,  6);
-    b11thru14_dir_lock_controls: DirectionLockControls(b11thru14_dir_lock, b11thru14_dir_lock_auto_release, 11, 14);
-    b19thru23_dir_lock_controls: DirectionLockControls(b19thru23_dir_lock, b19thru23_dir_lock_auto_release, 19, 23);
+    b2thru6_dir_lock_controls:   DirectionLockControls(b2thru6_dir_lock,   b2thru6_dir_lock_auto_release,   gates.b2thru6,    2,  6);
+    b11thru14_dir_lock_controls: DirectionLockControls(b11thru14_dir_lock, b11thru14_dir_lock_auto_release, gates.b11thru14, 11, 14);
+    b19thru23_dir_lock_controls: DirectionLockControls(b19thru23_dir_lock, b19thru23_dir_lock_auto_release, gates.b19thru23, 19, 23);
 end
 
 group def TrainFaultInputs(Train t; alg int[1..2] train_id):
@@ -117,7 +118,11 @@ group def CatenaryTripButton(CatenarySection sec; alg string name, human_name):
     svgin  id prefix + "btn"    event if sec.energized: sec.u_trip else sec.c_reclose end;
 end
 
-group def StationSideLockingControls(StationSideRouteLock l; AutoStationSideRouteLockRelease r; alg int[1..24] open_block_id, top_block_id, bottom_block_id; alg string station_side):
+group def StationSideLockingControls(StationSideRouteLock l; AutoStationSideRouteLockRelease r; StationSideGates g; alg int[1..24] open_block_id, top_block_id, bottom_block_id; alg string station_side):
+    svgin id "lock-b" + <string>open_block_id   + "-to-b" + <string>top_block_id    + "-btn" event g.open_to_top.click;
+    svgin id "lock-b" + <string>open_block_id   + "-to-b" + <string>bottom_block_id + "-btn" event g.open_to_bottom.click;
+    svgin id "lock-b" + <string>top_block_id    + "-to-b" + <string>open_block_id   + "-btn" event g.top_to_open.click;
+    svgin id "lock-b" + <string>bottom_block_id + "-to-b" + <string>open_block_id   + "-btn" event g.bottom_to_open.click;
     svgin id station_side                                                   + "-release-btn" event r.u_release_request;
 
     svgout id "lock-b" + <string>open_block_id   + "-to-b" + <string>top_block_id    + "-btn-bg" attr "fill" value switch l.route: case NO_ROUTE: "yellow" case OPEN_TO_TOP:    "lime" else "lightgray" end;
@@ -127,18 +132,22 @@ group def StationSideLockingControls(StationSideRouteLock l; AutoStationSideRout
     svgout id station_side                                                   + "-release-btn-bg" attr "fill" value if l.route = NO_ROUTE: "lightgray" else "yellow" end;
 end
 
-group def DirectionLockControls(DirectionLocker l; AutoDirectionLockRelease r; alg int[1..24] leftmost_block_id, rightmost_block_id):
+group def DirectionLockControls(DirectionLocker l; AutoDirectionLockRelease r; DirectionLockGates g; alg int[1..24] leftmost_block_id, rightmost_block_id):
     alg string prefix = "locked-dir-b" + <string>leftmost_block_id + "-b" + <string>rightmost_block_id + "-";
 
     svgin id prefix + "release-btn" event r.u_release_request;
+    svgin id prefix + "left-btn"    event g.lock_left.click;
+    svgin id prefix + "right-btn"   event g.lock_right.click;
 
     svgout id prefix + "release-btn-bg" attr "fill" value if l.locked_direction = DIR_NONE: "lightgray" else "yellow" end;
     svgout id prefix + "left-btn-bg"    attr "fill" value switch l.locked_direction: case DIR_NONE: "yellow" case DIR_LEFT:  "lime" else "yellow" end;
     svgout id prefix + "right-btn-bg"   attr "fill" value switch l.locked_direction: case DIR_NONE: "yellow" case DIR_RIGHT: "lime" else "yellow" end;
 end
 
-group def TurnoutControls(Turnout w; alg int[1..4] turnout_id):
-
+group def TurnoutControls(Turnout w; TurnoutGates g; alg int[1..4] turnout_id):
+    svgin id "w" + <string>turnout_id              event g.to_release.click;
+    svgin id "w" + <string>turnout_id + "-normal"  event g.to_normal.click;
+    svgin id "w" + <string>turnout_id + "-reverse" event g.to_reverse.click;
 
     svgout id "w" + <string>turnout_id + "-normal"  attr "fill" value if w.pos = NORMAL:  "#008dff" else "lightgray" end;
     svgout id "w" + <string>turnout_id + "-reverse" attr "fill" value if w.pos = REVERSE: "#008dff" else "lightgray" end;
@@ -188,7 +197,7 @@ group train_positions:
 end
 
 // Pantograph, sparks and headlight, on the small train on the track and on the big train in each train's panel.
-group def TrainVisuals(TrainPosition pos; Train t; alg int[1..2] train_id):
+group def TrainVisuals(TrainPosition pos; Train t; Driver d; alg int[1..2] train_id):
     alg string p = "t" + <string>train_id + "-";
     alg bool sparking = pos.Running and pos.powered and floor(time * 12) mod 2 = 0;
     alg bool lit = t.can_move and pos.powered;
@@ -211,13 +220,18 @@ group def TrainVisuals(TrainPosition pos; Train t; alg int[1..2] train_id):
     svgout id p + "panel-wheel4" attr "transform" value turn;
     svgout id p + "panel-wheel5" attr "transform" value turn;
     svgout id p + "panel-wheel6" attr "transform" value turn;
+    // Start button for the next trip (see Driver in hybrid.cif).
+    svgin  id p + "start-btn"    event d.start_trip;
+    svgout id p + "start-btn-bg" attr "fill" value if d.trip_allowed: "lightgray" else "lime" end;
+    svgout id p + "start-txt"    text value if d.trip_allowed: "on its way" else "start next trip" end;
+
     svgout id p + "panel-txt" text value fmt("b%d  |  %d km/h  |  %s", pos.head_block, pos.speed_kmh,
                                              if pos.powered: "pantograph up" else "no power" end);
 end
 
 group train_visuals:
-    t1: TrainVisuals(train_positions.t1, trains.t1, 1);
-    t2: TrainVisuals(train_positions.t2, trains.t2, 2);
+    t1: TrainVisuals(train_positions.t1, trains.t1, drivers.t1, 1);
+    t2: TrainVisuals(train_positions.t2, trains.t2, drivers.t2, 2);
 end
 
 func string wire_color(bool energized):
@@ -250,10 +264,10 @@ group line:
     svgout id "cat-station-b-w4"     attr "stroke" value wire_color(cat_station_b.energized);
     svgout id "cat-b19-to-b24"       attr "stroke" value wire_color(cat_b19thru24.energized);
 
-    w1_controls: TurnoutControls(w1, 1);
-    w2_controls: TurnoutControls(w2, 2);
-    w3_controls: TurnoutControls(w3, 3);
-    w4_controls: TurnoutControls(w4, 4);
+    w1_controls: TurnoutControls(w1, turnout_gates.w1, 1);
+    w2_controls: TurnoutControls(w2, turnout_gates.w2, 2);
+    w3_controls: TurnoutControls(w3, turnout_gates.w3, 3);
+    w4_controls: TurnoutControls(w4, turnout_gates.w4, 4);
 
     svgin id "lc-lamp-btn"  event if lc.lamp_ok:      lc.lamp.u_fault      else lc.lamp.u_repaired      end;
     svgin id "lc-mech-btn"  event if lc.mechanism_ok: lc.mechanism.u_fault else lc.mechanism.u_repaired end;
@@ -360,8 +374,8 @@ group station_control:
         left_lock_auto_release:  AutoStationSideRouteLockRelease();
         right_lock_auto_release: AutoStationSideRouteLockRelease();
 
-        left_lock_controls:  StationSideLockingControls(left_lock,  left_lock_auto_release,  6, 8, 9, "station-a-left");
-        right_lock_controls: StationSideLockingControls(right_lock, right_lock_auto_release, 11, 8, 9, "station-a-right");
+        left_lock_controls:  StationSideLockingControls(left_lock,  left_lock_auto_release,  gates.a_left,  6, 8, 9, "station-a-left");
+        right_lock_controls: StationSideLockingControls(right_lock, right_lock_auto_release, gates.a_right, 11, 8, 9, "station-a-right");
     end
 
     group b:
@@ -371,8 +385,8 @@ group station_control:
         left_lock_auto_release:  AutoStationSideRouteLockRelease();
         right_lock_auto_release: AutoStationSideRouteLockRelease();
 
-        left_lock_controls:  StationSideLockingControls(left_lock,  left_lock_auto_release,  14, 16, 17, "station-b-left");
-        right_lock_controls: StationSideLockingControls(right_lock, right_lock_auto_release, 19, 16, 17, "station-b-right");
+        left_lock_controls:  StationSideLockingControls(left_lock,  left_lock_auto_release,  gates.b_left,  14, 16, 17, "station-b-left");
+        right_lock_controls: StationSideLockingControls(right_lock, right_lock_auto_release, gates.b_right, 19, 16, 17, "station-b-right");
     end
 
 end
@@ -540,189 +554,7 @@ svgin id "menu-item1"     event signal_selection.toggle_red_fail;
 svgin id "menu-item2"     event signal_selection.toggle_yellow_fail;
 svgin id "menu-item3"     event signal_selection.toggle_green_fail;
 
-// Automatic interlocking. The supervisor keeps everything safe; this dispatcher only decides which of the allowed
-// lock, route and turnout events to take, like a signaller would. In manual mode (the fail-safe) an event only
-// happens after its menu button was clicked, so the menu works as before. Releasing is left to the auto-release
-// requirements and the release buttons, in both modes.
-plant interlocking:
-    event toggle_mode;
-
-    location Automatic:
-        initial;
-        marked;
-        edge toggle_mode goto Manual;
-
-    location Manual:
-        marked;
-        edge toggle_mode goto Automatic;
-end
-
+// Interlocking mode button (see automatic_interlocking.cif).
 svgin  id "interlocking-mode-btn"    event interlocking.toggle_mode;
 svgout id "interlocking-mode-txt"    text value if interlocking.Automatic: "interlocking: automatic" else "interlocking: manual" end;
 svgout id "interlocking-mode-btn-bg" attr "fill" value if interlocking.Automatic: "lime" else "orange" end;
-
-// One lock/route/turnout event: automatic when auto_ok holds, or on request from its menu button in manual mode.
-plant def Gate(event e; alg bool auto_ok; alg string btn_id):
-    event click;
-
-    cont time_since_request der if requested: 1 else 0 end;
-    disc bool requested = false;
-
-    svgin id btn_id event click;
-
-    location:
-        initial;
-        marked;
-        edge click when interlocking.Manual do requested := true, time_since_request := 0;
-        edge e when if interlocking.Manual: requested else auto_ok end do requested := false;
-        // A request left over from manual mode must not fire later by surprise.
-        edge interlocking.toggle_mode do requested := false;
-        // Time has passed, meaning that the request could not immediately be fulfilled. So we cancel it, because
-        // otherwise we get weird behavior.
-        edge when interlocking.Manual and requested and time_since_request > 0 do requested := false;
-end
-
-func bool heading(int[0..2] train; DirectionOfTravel train_dir, dir):
-    return train != 0 and train_dir = dir;
-end
-
-group dispatch:
-    // Trains heading towards a station, by side.
-    alg bool a_in_from_left =
-        heading(line.b2.train_here, line.b2.train_dir, DIR_RIGHT) or heading(line.b3.train_here, line.b3.train_dir, DIR_RIGHT) or
-        heading(line.b4.train_here, line.b4.train_dir, DIR_RIGHT) or heading(line.b5.train_here, line.b5.train_dir, DIR_RIGHT) or
-        heading(line.b6.train_here, line.b6.train_dir, DIR_RIGHT) or heading(line.b7.train_here, line.b7.train_dir, DIR_RIGHT);
-    alg bool a_in_from_right =
-        heading(line.b10.train_here, line.b10.train_dir, DIR_LEFT) or heading(line.b11.train_here, line.b11.train_dir, DIR_LEFT) or
-        heading(line.b12.train_here, line.b12.train_dir, DIR_LEFT) or heading(line.b13.train_here, line.b13.train_dir, DIR_LEFT) or
-        heading(line.b14.train_here, line.b14.train_dir, DIR_LEFT);
-    alg bool b_in_from_left =
-        heading(line.b11.train_here, line.b11.train_dir, DIR_RIGHT) or heading(line.b12.train_here, line.b12.train_dir, DIR_RIGHT) or
-        heading(line.b13.train_here, line.b13.train_dir, DIR_RIGHT) or heading(line.b14.train_here, line.b14.train_dir, DIR_RIGHT) or
-        heading(line.b15.train_here, line.b15.train_dir, DIR_RIGHT);
-    alg bool b_in_from_right =
-        heading(line.b18.train_here, line.b18.train_dir, DIR_LEFT) or heading(line.b19.train_here, line.b19.train_dir, DIR_LEFT) or
-        heading(line.b20.train_here, line.b20.train_dir, DIR_LEFT) or heading(line.b21.train_here, line.b21.train_dir, DIR_LEFT) or
-        heading(line.b22.train_here, line.b22.train_dir, DIR_LEFT) or heading(line.b23.train_here, line.b23.train_dir, DIR_LEFT);
-
-    // A train standing (or arriving) wholly on a station track, wanting to leave on one side.
-    alg bool b8_out_left   = line.b8.train_wholly_here  and line.b8.train_dir  = DIR_LEFT;
-    alg bool b9_out_left   = line.b9.train_wholly_here  and line.b9.train_dir  = DIR_LEFT;
-    alg bool b8_out_right  = line.b8.train_wholly_here  and line.b8.train_dir  = DIR_RIGHT;
-    alg bool b9_out_right  = line.b9.train_wholly_here  and line.b9.train_dir  = DIR_RIGHT;
-    alg bool b16_out_left  = line.b16.train_wholly_here and line.b16.train_dir = DIR_LEFT;
-    alg bool b17_out_left  = line.b17.train_wholly_here and line.b17.train_dir = DIR_LEFT;
-    alg bool b16_out_right = line.b16.train_wholly_here and line.b16.train_dir = DIR_RIGHT;
-    alg bool b17_out_right = line.b17.train_wholly_here and line.b17.train_dir = DIR_RIGHT;
-
-    // Track selection: the main track if it is free and not promised to a train from the other side, else the loop.
-    alg bool a_left_top     = not line.b8.is_occupied and station_control.a.right_lock.route != OPEN_TO_TOP;
-    alg bool a_left_bottom  = not a_left_top and not line.b9.is_occupied and station_control.a.right_lock.route != OPEN_TO_BOTTOM;
-    alg bool a_right_top    = not line.b8.is_occupied and station_control.a.left_lock.route != OPEN_TO_TOP;
-    alg bool a_right_bottom = not a_right_top and not line.b9.is_occupied and station_control.a.left_lock.route != OPEN_TO_BOTTOM;
-    alg bool b_left_top     = not line.b16.is_occupied and station_control.b.right_lock.route != OPEN_TO_TOP;
-    alg bool b_left_bottom  = not b_left_top and not line.b17.is_occupied and station_control.b.right_lock.route != OPEN_TO_BOTTOM;
-    alg bool b_right_top    = not line.b16.is_occupied and station_control.b.left_lock.route != OPEN_TO_TOP;
-    alg bool b_right_bottom = not b_right_top and not line.b17.is_occupied and station_control.b.left_lock.route != OPEN_TO_BOTTOM;
-
-    // Direction locks: towards the waiting train, right-going first when both sides wait.
-    alg bool lock_a_right = heading(line.b1.train_here, line.b1.train_dir, DIR_RIGHT);
-    alg bool lock_a_left  = b8_out_left or b9_out_left;
-    alg bool lock_b_right = b8_out_right or b9_out_right;
-    alg bool lock_b_left  = b16_out_left or b17_out_left;
-    alg bool lock_c_right = b16_out_right or b17_out_right;
-    alg bool lock_c_left  = heading(line.b24.train_here, line.b24.train_dir, DIR_LEFT);
-end
-
-group gates:
-    group a_left:
-        open_to_top:    Gate(station_control.a.left_lock.c_set_open_to_top,    dispatch.a_in_from_left and dispatch.a_left_top,    "lock-b6-to-b8-btn");
-        open_to_bottom: Gate(station_control.a.left_lock.c_set_open_to_bottom, dispatch.a_in_from_left and dispatch.a_left_bottom, "lock-b6-to-b9-btn");
-        top_to_open:    Gate(station_control.a.left_lock.c_set_top_to_open,    dispatch.b8_out_left, "lock-b8-to-b6-btn");
-        bottom_to_open: Gate(station_control.a.left_lock.c_set_bottom_to_open, dispatch.b9_out_left, "lock-b9-to-b6-btn");
-    end
-    group a_right:
-        open_to_top:    Gate(station_control.a.right_lock.c_set_open_to_top,    dispatch.a_in_from_right and dispatch.a_right_top,    "lock-b11-to-b8-btn");
-        open_to_bottom: Gate(station_control.a.right_lock.c_set_open_to_bottom, dispatch.a_in_from_right and dispatch.a_right_bottom, "lock-b11-to-b9-btn");
-        top_to_open:    Gate(station_control.a.right_lock.c_set_top_to_open,    dispatch.b8_out_right, "lock-b8-to-b11-btn");
-        bottom_to_open: Gate(station_control.a.right_lock.c_set_bottom_to_open, dispatch.b9_out_right, "lock-b9-to-b11-btn");
-    end
-    group b_left:
-        open_to_top:    Gate(station_control.b.left_lock.c_set_open_to_top,    dispatch.b_in_from_left and dispatch.b_left_top,    "lock-b14-to-b16-btn");
-        open_to_bottom: Gate(station_control.b.left_lock.c_set_open_to_bottom, dispatch.b_in_from_left and dispatch.b_left_bottom, "lock-b14-to-b17-btn");
-        top_to_open:    Gate(station_control.b.left_lock.c_set_top_to_open,    dispatch.b16_out_left, "lock-b16-to-b14-btn");
-        bottom_to_open: Gate(station_control.b.left_lock.c_set_bottom_to_open, dispatch.b17_out_left, "lock-b17-to-b14-btn");
-    end
-    group b_right:
-        open_to_top:    Gate(station_control.b.right_lock.c_set_open_to_top,    dispatch.b_in_from_right and dispatch.b_right_top,    "lock-b19-to-b16-btn");
-        open_to_bottom: Gate(station_control.b.right_lock.c_set_open_to_bottom, dispatch.b_in_from_right and dispatch.b_right_bottom, "lock-b19-to-b17-btn");
-        top_to_open:    Gate(station_control.b.right_lock.c_set_top_to_open,    dispatch.b16_out_right, "lock-b16-to-b19-btn");
-        bottom_to_open: Gate(station_control.b.right_lock.c_set_bottom_to_open, dispatch.b17_out_right, "lock-b17-to-b19-btn");
-    end
-
-    group b2thru6:
-        lock_right: Gate(line_control.b2thru6_dir_lock.c_lock_going_to_right, dispatch.lock_a_right, "locked-dir-b2-b6-right-btn");
-        lock_left:  Gate(line_control.b2thru6_dir_lock.c_lock_going_to_left,  dispatch.lock_a_left and not dispatch.lock_a_right, "locked-dir-b2-b6-left-btn");
-    end
-    group b11thru14:
-        lock_right: Gate(line_control.b11thru14_dir_lock.c_lock_going_to_right, dispatch.lock_b_right, "locked-dir-b11-b14-right-btn");
-        lock_left:  Gate(line_control.b11thru14_dir_lock.c_lock_going_to_left,  dispatch.lock_b_left and not dispatch.lock_b_right, "locked-dir-b11-b14-left-btn");
-    end
-    group b19thru23:
-        lock_right: Gate(line_control.b19thru23_dir_lock.c_lock_going_to_right, dispatch.lock_c_right, "locked-dir-b19-b23-right-btn");
-        lock_left:  Gate(line_control.b19thru23_dir_lock.c_lock_going_to_left,  dispatch.lock_c_left and not dispatch.lock_c_right, "locked-dir-b19-b23-left-btn");
-    end
-end
-
-// Turnouts follow the route the dispatcher is about to set on their station side.
-group def TurnoutGates(Turnout w; alg bool want_normal, want_reverse; alg int[1..4] turnout_id):
-    to_release: Gate(w.c_release, (w.pos = NORMAL and want_reverse) or (w.pos = REVERSE and want_normal), "w" + <string>turnout_id);
-    to_normal:  Gate(w.c_normal,  not want_reverse, "w" + <string>turnout_id + "-normal");
-    to_reverse: Gate(w.c_reverse, want_reverse,     "w" + <string>turnout_id + "-reverse");
-end
-
-group turnout_gates:
-    // An outbound route only counts once the open line is locked our way; until then the turnout serves arrivals.
-    alg bool a_out_left_ok  = line_control.b2thru6_dir_lock.locked_direction   = DIR_LEFT;
-    alg bool a_out_right_ok = line_control.b11thru14_dir_lock.locked_direction = DIR_RIGHT;
-    alg bool b_out_left_ok  = line_control.b11thru14_dir_lock.locked_direction = DIR_LEFT;
-    alg bool b_out_right_ok = line_control.b19thru23_dir_lock.locked_direction = DIR_RIGHT;
-
-    alg bool w1_normal  = dispatch.a_in_from_left  and dispatch.a_left_top  or a_out_left_ok  and dispatch.b8_out_left;
-    alg bool w1_reverse = dispatch.a_in_from_left  and dispatch.a_left_bottom  or a_out_left_ok  and dispatch.b9_out_left;
-    alg bool w2_normal  = dispatch.a_in_from_right and dispatch.a_right_top or a_out_right_ok and dispatch.b8_out_right;
-    alg bool w2_reverse = dispatch.a_in_from_right and dispatch.a_right_bottom or a_out_right_ok and dispatch.b9_out_right;
-    alg bool w3_normal  = dispatch.b_in_from_left  and dispatch.b_left_top  or b_out_left_ok  and dispatch.b16_out_left;
-    alg bool w3_reverse = dispatch.b_in_from_left  and dispatch.b_left_bottom  or b_out_left_ok  and dispatch.b17_out_left;
-    alg bool w4_normal  = dispatch.b_in_from_right and dispatch.b_right_top or b_out_right_ok and dispatch.b16_out_right;
-    alg bool w4_reverse = dispatch.b_in_from_right and dispatch.b_right_bottom or b_out_right_ok and dispatch.b17_out_right;
-
-    w1: TurnoutGates(line.w1, w1_normal, w1_reverse and not w1_normal, 1);
-    w2: TurnoutGates(line.w2, w2_normal, w2_reverse and not w2_normal, 2);
-    w3: TurnoutGates(line.w3, w3_normal, w3_reverse and not w3_normal, 3);
-    w4: TurnoutGates(line.w4, w4_normal, w4_reverse and not w4_normal, 4);
-end
-
-// The drivers: stand still (so locks can be released around the train) while held at a red signal, and only start
-// once it has somewhere to go (see TrainPosition.way_ahead). A trip ends at the far end of the line: the train turns round there and
-// waits until its start button is clicked.
-plant def Driver(Train t; TrainPosition pos; alg int[1..2] train_id):
-    event start_trip;
-    disc bool trip_allowed = true;
-
-    svgin id "t" + <string>train_id + "-start-btn" event start_trip;
-    svgout id "t" + <string>train_id + "-start-btn-bg" attr "fill" value if trip_allowed: "lightgray" else "lime" end;
-    svgout id "t" + <string>train_id + "-start-txt" text value if trip_allowed: "on its way" else "start next trip" end;
-
-    location:
-        initial;
-        marked;
-        edge t.drive.c_start   when pos.way_ahead and trip_allowed;
-        edge t.drive.c_reverse do trip_allowed := false;
-        edge start_trip        when not trip_allowed do trip_allowed := true;
-end
-
-group drivers:
-    t1: Driver(trains.t1, train_positions.t1, 1);
-    t2: Driver(trains.t2, train_positions.t2, 2);
-end

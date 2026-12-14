@@ -198,10 +198,10 @@ plant def CatenarySection():
         edge c_reclose goto Energized;
 end
 
-// AHOB: automatic level crossing with lights and half barriers. It closes for a train heading towards it (approaching)
-// and reports proven_closed to the signals covering it. The controller is not written here: synthesis derives when to
-// switch the lights and move the barriers from the requirements below.
-group def LevelCrossing(alg bool approaching, on_crossing):
+// AHOB: automatic level crossing with lights and half barriers. It reports proven_closed to the signals covering it.
+// The controller is not written here: synthesis derives when to switch the lights and move the barriers from the
+// requirements in requirements.cif (LevelCrossingController).
+group def LevelCrossing():
 
     // Hardware health; each can be broken and repaired independently.
     plant lamp:
@@ -287,12 +287,6 @@ group def LevelCrossing(alg bool approaching, on_crossing):
     alg bool power_on = power.On;
     alg bool barriers_up = barriers.Up;
     alg bool barriers_down = barriers.Down;
-
-    // Pre-signalling: road users get the lights first, then the barriers come down (the time is in hybrid.cif).
-    requirement lights.c_on needs approaching;
-    requirement barriers.c_lower needs lights.Flashing and approaching;
-    requirement barriers.c_raise needs not approaching and not on_crossing;
-    requirement lights.c_off needs barriers.Up and not approaching and not on_crossing;
 
 end
 
@@ -463,6 +457,6 @@ group line:
 
     // TODO: make split between physical level crossing components and requirements clearer
     // (i.e.: move some stuff to requirements.cif)
-    lc: LevelCrossing(b11.train_dir = DIR_RIGHT or b13.train_dir = DIR_LEFT, b12.Occupied);
+    lc: LevelCrossing();
 
 end
