@@ -9,6 +9,8 @@ steps, run `simulation.tooldef`.
 
 Some notes about the simulation:
 
+- It is quite memory-intensive. ESCET may require more than 7 GB of memory to
+  run the simulation.
 - By clicking on a signal, a menu pops up that allows you to inject faults for
   that signal (break certain lamps). You have to close this menu before you can
   select another signal to inject faults for.
