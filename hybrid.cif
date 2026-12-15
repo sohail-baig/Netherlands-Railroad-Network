@@ -1,16 +1,21 @@
-// Simulation only: the train has a real position along the line and runs at the speed limit of the block its head is
+// Hybrid model only: the train has a real position along the line and runs at the speed limit of the block its head is
 // in. A block detects the train the moment the head crosses into it (so the signal behind turns red right away) and
 // releases it when the tail has left. Each block's detector only takes part in its own block's events.
 //
-// Positions are measured in block lengths from the down end: block k covers [k - 1, k].
+// Positions are measured in block lengths from the down end.
 const real TRAIN_LENGTH = 0.3;
 const real STOP_GAP = 0.1;     // a train that may not pass the next boundary stops this far in front of it
 const real FULL_SPEED = 1.0;    // block lengths per second at 140 km/h
 const real LATCH_GAP = 0.05;    // a train reads the signal it is about to pass this far in front of it
 
+//----------------------------------------------------------------------------------------------------------------------
+// Stuff from the plant (we merge the hybrid model with the controlled system).
+//----------------------------------------------------------------------------------------------------------------------
+
 enum DirectionOfTravel = DIR_NONE, DIR_LEFT, DIR_RIGHT;
 enum DirectionOfTravel2 = DIR2_LEFT, DIR2_RIGHT;
 enum Aspect = GREEN, YELLOW, RED;
+enum TurnoutPosition = NORMAL, REVERSE, NOT_LOCKED;
 
 group def Block():
     controllable c_train_entered_from_left, c_train_entered_from_right;
@@ -22,40 +27,48 @@ group def Block():
     input int[0..2] train_on_left_id, train_on_right_id;
 end
 
-enum TurnoutPosition = NORMAL, REVERSE, NOT_LOCKED;
-
 group def Turnout():
     controllable c_release, c_reverse, c_normal;
 
     input TurnoutPosition pos;
 end
 
-// Senses the train crossing this block's boundaries; the plant decides whether the block may detect it.
-plant def BlockDetector(Block b; alg real start, finish; alg bool is_loop_block; alg real left_end, right_end; alg int[1..2] this_train_id; alg bool on_loop_rail):
-    location:
-        initial;
-        marked;
-        edge b.c_train_entered_from_left  when b.train_on_left_id  = this_train_id => (right_end >= start  and right_end <= finish and (is_loop_block => on_loop_rail));
-        edge b.c_train_entered_from_right when b.train_on_right_id = this_train_id => (left_end  <= finish and left_end  >= start  and (is_loop_block => on_loop_rail));
-        edge b.u_train_left               when b.train_here        = this_train_id => (left_end  >= finish or  right_end <= start);
+group def SignalLamp():
+    uncontrollable u_failed, u_repaired;
+
+    input bool failed;
 end
 
-func DirectionOfTravel any_dir(list DirectionOfTravel dirs):
-    int i = 0;
-    while i < size(dirs):
-        if dirs[i] != DIR_NONE: return dirs[i]; end
-        i := i + 1;
-    end
-    return DIR_NONE;
+group def Signal():
+    input bool any_lamp_on;
+    input Aspect visible_aspect;
+
+    red:    SignalLamp();
+    yellow: SignalLamp();
+    green:  SignalLamp();
 end
 
-func bool any_true(list bool values):
-    int i = 0;
-    while i < size(values):
-        if values[i]: return true; end
-        i := i + 1;
+group def LevelCrossing():
+    group lamp:
+        uncontrollable u_fault, u_repaired;
     end
-    return false;
+    group mechanism:
+        uncontrollable u_fault, u_repaired;
+    end
+    group power:
+        uncontrollable u_loss, u_restored;
+    end
+
+    group lights:
+        controllable c_on;
+    end
+
+    group barriers:
+        controllable c_lower, c_raise;
+        uncontrollable u_down, u_up;
+    end
+
+    input bool lights_showing, proven_closed, lamp_ok, mechanism_ok, power_on, barriers_up, barriers_down;
 end
 
 group def Train():
@@ -73,6 +86,125 @@ group def Train():
     input bool can_move, traction_ok, brakes_ok;
 end
 
+group trains:
+    t1: Train();
+    t2: Train();
+end
+
+group line:
+    lc: LevelCrossing();
+
+    b1:  Block();
+    b2:  Block();
+    b3:  Block();
+    b4:  Block();
+    b5:  Block();
+    b6:  Block();
+    b7:  Block();
+    b8:  Block();
+    b9:  Block();
+    b10: Block();
+    b11: Block();
+    b12: Block();
+    b13: Block();
+    b14: Block();
+    b15: Block();
+    b16: Block();
+    b17: Block();
+    b18: Block();
+    b19: Block();
+    b20: Block();
+    b21: Block();
+    b22: Block();
+    b23: Block();
+    b24: Block();
+
+    w1: Turnout();
+    w2: Turnout();
+    w3: Turnout();
+    w4: Turnout();
+
+    // Signals pointing to the right
+    s11: Signal();
+    s12: Signal();
+    s13: Signal();
+    s14: Signal();
+    s15: Signal();
+    s16: Signal();
+    s18: Signal();
+    s19: Signal();
+    s110: Signal();
+    s111: Signal();
+    s112: Signal();
+    s113: Signal();
+    s114: Signal();
+    s116: Signal();
+    s117: Signal();
+    s118: Signal();
+    s119: Signal();
+    s120: Signal();
+    s121: Signal();
+    s122: Signal();
+    s123: Signal();
+
+    // Signals pointing to the left
+    s21: Signal();
+    s22: Signal();
+    s23: Signal();
+    s24: Signal();
+    s25: Signal();
+    s26: Signal();
+    s28: Signal();
+    s29: Signal();
+    s210: Signal();
+    s211: Signal();
+    s212: Signal();
+    s213: Signal();
+    s214: Signal();
+    s216: Signal();
+    s217: Signal();
+    s218: Signal();
+    s219: Signal();
+    s220: Signal();
+    s221: Signal();
+    s222: Signal();
+    s223: Signal();
+end
+
+//----------------------------------------------------------------------------------------------------------------------
+// The actual hybrid model
+//----------------------------------------------------------------------------------------------------------------------
+
+// !!!!!!!!!!!!!!!!!!!!!! Important note on block boundaries !!!!!!!!!!!!!!!!!!!!!!
+//
+// Block boundaries work as follows: the rule above the track layout (cf. line24.svg) indicates the block boundaries.
+// For example, a train between 6.5 and 7.5, coming from b6, should be detected by b7, and depending on how the switch
+// at b7 is set, on b8 or b9. For the BlockDetector, the information whether the train is on a 'loop rail' (i.e. in
+// b9, b17, or in b7, b10, b15, b18 with the switch in the reverse position and driving into the station (hence about
+// to enter b9 or b17)) is provided by the `on_loop_rail` parameter.
+//
+//  0     1     2     3     4     5     6     7     8     8     10    11    12    13    14    15    16    17    18    19    20    21    22
+//  |_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|
+//                                         [train>
+//  _____________________________________________________________________________________________________________________________________
+//  |  b1 |  b2 |  b3 |  b4 |  b5 |  b6 |  b7 |  b8 | b10 | b11 | b12 | b13 | b14 | b15 | b16 | b18 | b19 | b20 | b21 | b22 | b23 | b24 |
+//  |_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|_____|
+//                                            |  b9 |                                   | b17 |
+//                                            |_____|                                   |_____|
+//
+
+// Senses the train crossing this block's boundaries; the plant decides whether the block may detect it.
+plant def BlockDetector(Block b; alg real start, finish; alg bool is_loop_block; alg real left_end, right_end; alg int[1..2] this_train_id; alg bool on_loop_rail):
+    location:
+        initial;
+        marked;
+        edge b.c_train_entered_from_left  when b.train_on_left_id  = this_train_id => (right_end >= start  and right_end <= finish and (is_loop_block => on_loop_rail));
+        edge b.c_train_entered_from_right when b.train_on_right_id = this_train_id => (left_end  <= finish and left_end  >= start  and (is_loop_block => on_loop_rail));
+        edge b.u_train_left               when b.train_here        = this_train_id => (left_end  >= finish or  right_end <= start);
+end
+
+// The mapping from block boundaries to actual block numbers, with the next boundary seen from the perspective of the
+// train driver. See important note above on how this mapping works.
 func int head_block_from_next_boundary(DirectionOfTravel2 dir; int next_boundary; bool on_loop_block):
     return if dir = DIR2_LEFT:
         if next_boundary < 7:
@@ -266,14 +398,10 @@ plant def TrainPosition(alg int[1..2] train_id; alg real initial_right_end_pos; 
         line.b23.is_energized,
         line.b24.is_energized
     ];
-//     alg list[6] int[0..14] limit    = [line.b1.internal_max_speed, line.b2.internal_max_speed, line.b3.internal_max_speed,
-//                                        line.b4.internal_max_speed, line.b5.internal_max_speed, line.b6.internal_max_speed];
 
     alg bool on_loop_block =
         line.b9.train_here = train_id or
         line.b17.train_here = train_id;
-
-    // Not used here, but for the simulation.
     alg bool on_loop_rail =
         (line.b7.train_here = train_id and line.w1.pos = REVERSE) or
         line.b9.train_here = train_id or
@@ -359,132 +487,9 @@ plant def TrainPosition(alg int[1..2] train_id; alg real initial_right_end_pos; 
         edge when t.dir = DIR2_LEFT  and head <= next_boundary do next_boundary := next_boundary - 1;
 end
 
-group def LevelCrossing():
-    group lamp:
-        uncontrollable u_fault, u_repaired;
-    end
-    group mechanism:
-        uncontrollable u_fault, u_repaired;
-    end
-    group power:
-        uncontrollable u_loss, u_restored;
-    end
-
-    group lights:
-        controllable c_on;
-    end
-
-    group barriers:
-        controllable c_lower, c_raise;
-        uncontrollable u_down, u_up;
-    end
-
-    input bool lights_showing, proven_closed, lamp_ok, mechanism_ok, power_on, barriers_up, barriers_down;
-end
-
-group trains:
-    t1: Train();
-    t2: Train();
-end
-
 group train_positions:
     t1: TrainPosition(1,  0.9,  1, trains.t1);
     t2: TrainPosition(2, 21.4, 21, trains.t2);
-end
-
-group def SignalLamp():
-    uncontrollable u_failed, u_repaired;
-
-    input bool failed;
-end
-
-group def Signal():
-    input bool any_lamp_on;
-    input Aspect visible_aspect;
-
-    red:    SignalLamp();
-    yellow: SignalLamp();
-    green:  SignalLamp();
-end
-
-group line:
-    lc: LevelCrossing();
-
-    b1:  Block();
-    b2:  Block();
-    b3:  Block();
-    b4:  Block();
-    b5:  Block();
-    b6:  Block();
-    b7:  Block();
-    b8:  Block();
-    b9:  Block();
-    b10: Block();
-    b11: Block();
-    b12: Block();
-    b13: Block();
-    b14: Block();
-    b15: Block();
-    b16: Block();
-    b17: Block();
-    b18: Block();
-    b19: Block();
-    b20: Block();
-    b21: Block();
-    b22: Block();
-    b23: Block();
-    b24: Block();
-
-    w1: Turnout();
-    w2: Turnout();
-    w3: Turnout();
-    w4: Turnout();
-
-    // Signals pointing to the right
-    s11: Signal();
-    s12: Signal();
-    s13: Signal();
-    s14: Signal();
-    s15: Signal();
-    s16: Signal();
-    s18: Signal();
-    s19: Signal();
-    s110: Signal();
-    s111: Signal();
-    s112: Signal();
-    s113: Signal();
-    s114: Signal();
-    s116: Signal();
-    s117: Signal();
-    s118: Signal();
-    s119: Signal();
-    s120: Signal();
-    s121: Signal();
-    s122: Signal();
-    s123: Signal();
-
-    // Signals pointing to the left
-    s21: Signal();
-    s22: Signal();
-    s23: Signal();
-    s24: Signal();
-    s25: Signal();
-    s26: Signal();
-    s28: Signal();
-    s29: Signal();
-    s210: Signal();
-    s211: Signal();
-    s212: Signal();
-    s213: Signal();
-    s214: Signal();
-    s216: Signal();
-    s217: Signal();
-    s218: Signal();
-    s219: Signal();
-    s220: Signal();
-    s221: Signal();
-    s222: Signal();
-    s223: Signal();
 end
 
 // Level crossing timing: lights flash for PRESIGNAL_TIME before the barriers start moving, and the barriers take
