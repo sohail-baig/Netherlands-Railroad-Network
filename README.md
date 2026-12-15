@@ -19,8 +19,14 @@ Some notes about the simulation:
     ensure that there is no station route that locks the turnout in place. Then
     you can press the yellow circle of the turnout to release the turnout itself,
     and click on one of the legs to set a new position.
+    **Blue** indicates the direction that the turnout is locked in.
   + Such a turnout position must be set before you can lock a route again.
   + Station routes can only be locked if the neighboring direction lock is
     first set in the appropriate direction.
   + Open line direction locks may only be released if there is no station route
     lock that depends on it.
+  + The yellow buttons are routes that you may be able to lock (or unlock).
+    They are not always usable, since the supervisor may be disabling the event
+    due to some set requirements. Buttons that are gray will never do anything.
+    For the direction and route locking mechanisms, green buttons indicate the
+    currently locked direction / route.
