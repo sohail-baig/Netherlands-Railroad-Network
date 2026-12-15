@@ -95,7 +95,7 @@ group def StationSideGates(StationSideRouteLock l; alg bool open_to_top_ok, open
     bottom_to_open: Gate(l.c_set_bottom_to_open, bottom_to_open_ok);
 end
 
-group def DirectionLockGates(DirectionLocker l; alg bool want_right, want_left):
+group def DirectionLockGates(DirectionLock l; alg bool want_right, want_left):
     lock_right: Gate(l.c_lock_going_to_right, want_right);
     lock_left:  Gate(l.c_lock_going_to_left,  want_left and not want_right);
 end

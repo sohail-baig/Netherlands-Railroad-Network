@@ -1,5 +1,19 @@
+//----------------------------------------------------------------------------------------------------------------------
+// Data types and functions
+//----------------------------------------------------------------------------------------------------------------------
+
+// The color that a signal is showing.
+//
+// The Signal plant (below) actually allows multiple lamps to be on at the same time. That would be an invalid aspect,
+// making it so that the section guarded by the train may not be entered. The same goes for the case that the signal
+// shows no aspect at all. Both cases are translated to the Aspect RED here, since these are all semantically equivalent
+// (as far as we are concerned).
 enum Aspect = GREEN, YELLOW, RED;
-enum DirectionOfTravel = DIR_NONE, DIR_LEFT, DIR_RIGHT;
+
+// Direction of travel. We have two variants of this data type, since we occasionally want to express that e.g. no
+// direction of travel has been locked (on an open line). DirectionOfTravel2 is the two-value variant of
+// DirectionOfTravel.
+enum DirectionOfTravel  = DIR_NONE, DIR_LEFT, DIR_RIGHT;
 enum DirectionOfTravel2 = DIR2_LEFT, DIR2_RIGHT;
 
 func DirectionOfTravel dir_of_dir2(DirectionOfTravel2 dir):
@@ -16,8 +30,16 @@ func DirectionOfTravel2 opposite_dir2(DirectionOfTravel2 dir):
     end;
 end
 
-// Which train is on a block; 0 means no train.
+// The position that a turnout (switch) is in. See the Turnout plant comment for a bit more detail on what these
+// different variants mean.
+enum TurnoutPosition = NORMAL, REVERSE, NOT_LOCKED;
+
+// Which train is on a block; 0 means no train. Our model has two two trains, hence int[0..2].
 type TrainId = int[0..2];
+
+//----------------------------------------------------------------------------------------------------------------------
+// Plants
+//----------------------------------------------------------------------------------------------------------------------
 
 plant def Block(alg bool is_energized;
                 alg trains.DirectionOfTravels train_dirs;
@@ -28,43 +50,80 @@ plant def Block(alg bool is_energized;
     controllable c_train_entered_from_left, c_train_entered_from_right;
     uncontrollable u_train_left;
 
+    // The ID of the train that is currently in the block. Zero if there is no train in the block (the block is free).
     disc TrainId train_here = initial_train_id;
+    alg bool is_free        = train_here = 0;
+    alg bool is_occupied    = train_here != 0;
+
+    // Whether there is a train in this block and if so, whether this train is only in this block and not in any other
+    // blocks (checking the neighbor blocks suffices, we do not consider scenarios where a train gets ripped up or
+    // whatever).
     alg bool train_wholly_here = train_here != 0 and train_on_left_id != train_here and train_on_right_id != train_here;
+
+    // The direction that the train in this block is traveling in. DIR_NONE if there is no train in this block.
     alg DirectionOfTravel train_dir = switch train_here:
         case 0: DIR_NONE
         case 1: dir_of_dir2(train_dirs[t1])
         case 2: dir_of_dir2(train_dirs[t2])
     end;
+
+    // Whether the train in this block has stopped (Train().drive.Standing for the current train).
+    // True(!) if there is no train in this block.
     alg bool train_stopped = switch train_here:
         case 0: true
         case 1: trains_stopped[t1]
         case 2: trains_stopped[t2]
     end;
+
+    // True if there is a train (wholly) in this block and it would physically be able to enter the block to the right
+    // (resp. to the left). We only consider restrictions that would make this 'physically' possible (assuming that
+    // a train cannot enter a new block when it has no power). Other restrictions are modeled as part of the
+    // requirements, not as part of the plant.
     alg bool offers_train_to_right = train_wholly_here and train_dir = DIR_RIGHT and is_energized;
     alg bool offers_train_to_left  = train_wholly_here and train_dir = DIR_LEFT  and is_energized;
-    alg bool is_occupied           = Occupied;  // for the hybrid model
 
-    location Free:
-        initial train_here = 0;
+    // Only one location. The block being free or occupied is represented by the train_here variable.
+    // We take for granted that a section may never become empty (we do not use `marked train_here = 0;`),
+    // better yet: requiring this leads to an empty supervisor. It is not a safety issue if a block never becomes
+    // empty, and the block cannot influence whether a train, once in the block, ever leaves it.
+    location:
+        initial;
         marked;
+        // There is a train on the block to the left (resp. to the right) of this block which would (physically) be
+        // able to enter this block. Let it enter if this block is free.
+        // Note: these events are controllable, because making them uncontrollable makes synthesis impossible (without
+        // great effort and a much more detailed model, in which we would consider the train's speed and its ability
+        // to brake in time etc.). We furthermore only allow a train to enter this block when it is free because we
+        // store the ID of the current train as a means to record occupancy and track train movements.
+        edge c_train_entered_from_left  when is_free and left_offers_train  do train_here := train_on_left_id;
+        edge c_train_entered_from_right when is_free and right_offers_train do train_here := train_on_right_id;
 
-        edge c_train_entered_from_left  when left_offers_train  do train_here := train_on_left_id  goto Occupied;
-        edge c_train_entered_from_right when right_offers_train do train_here := train_on_right_id goto Occupied;
-
-    location Occupied:
-        initial train_here != 0;
-        marked;
-
-        edge u_train_left when train_on_right_id = train_here and train_dir = DIR_RIGHT do train_here := 0 goto Free;
-        edge u_train_left when train_on_left_id  = train_here and train_dir = DIR_LEFT  do train_here := 0 goto Free;
-
-    // Should be implied by the plant.
-    plant invariant Free <=> train_here = 0;
+        // We do not control when a train leaves the block. We assume that a train is shorter than a single block,
+        // so we only have to check the block in the direction that the train is driving to see if it is already
+        // in that block. In that case, it is possible that the train has wholly entered that block and has thus left
+        // this block.
+        edge u_train_left when train_on_right_id = train_here and train_dir = DIR_RIGHT do train_here := 0;
+        edge u_train_left when train_on_left_id  = train_here and train_dir = DIR_LEFT  do train_here := 0;
 
 end
 
-enum TurnoutPosition = NORMAL, REVERSE, NOT_LOCKED;
-
+// A turnout (or switch)
+//
+// Normal and Reverse imply that the turnout is locked to the normal or reverse position.
+// Enjoy the following (bad) ASCII art for some clarification of terminology that we use (taken from Joern Pachl's
+// Railway Signaling Principles book):
+//
+//    _.-( open line )     _.-( straight route                                   )
+//   /                    /   ( turnout must be in normal position to travel     )
+//  v                    v    ( between here and the open line (both directions) )
+//  _______________________
+//  ________`-.____________
+//         `-. `-.
+//            `-. `--..____
+//               `--...____
+//                       ^    ( diverging route                                  )
+//                       \    ( turnout must be in reverse position to travel    )
+//                        `---( between here and the open line (both directions) )
 plant def Turnout():
 
     controllable c_release, c_reverse, c_normal;
@@ -75,15 +134,18 @@ plant def Turnout():
         case Released: NOT_LOCKED
     end;
 
+    // The turnout connects the open line and the straight route.
     location Normal:
         initial;
         marked;
         edge c_release goto Released;
 
+    // The turnout connects the open line and the diverging route.
     location Reverse:
         marked;
         edge c_release goto Released;
 
+    // The turnout is not safe to drive across. It may be moving to a new position.
     location Released:
         edge c_reverse goto Reverse;
         edge c_normal  goto Normal;
@@ -135,29 +197,6 @@ group def Train(alg DirectionOfTravel2 initial_dir):
         location Running:
             edge c_stop, brakes.u_fault, traction.u_fault goto Standing;
     end
-
-//     plant drive:
-//         controllable c_move_to_left, c_move_to_right, c_stop;
-//
-//         alg DirectionOfTravel dir = switch self:
-//             case Stopped: DIR_NONE
-//             case MovingToLeft: DIR_LEFT
-//             case MovingToRight: DIR_RIGHT
-//         end;
-//
-//         location Stopped:
-//             initial;
-//             marked;
-//             edge c_move_to_left  when traction.Ok and brakes.Ok goto MovingToLeft;
-//             edge c_move_to_right when traction.Ok and brakes.Ok goto MovingToRight;
-//             edge brakes.u_fault, traction.u_fault;
-//
-//         location MovingToLeft:
-//             edge c_stop, brakes.u_fault, traction.u_fault goto Stopped;
-//
-//         location MovingToRight:
-//             edge c_stop, brakes.u_fault, traction.u_fault goto Stopped;
-//     end
 
     alg DirectionOfTravel2 dir = drive.dir;
 
@@ -455,8 +494,6 @@ group line:
     s222: Signal();
     s223: Signal();
 
-    // TODO: make split between physical level crossing components and requirements clearer
-    // (i.e.: move some stuff to requirements.cif)
     lc: LevelCrossing();
 
 end

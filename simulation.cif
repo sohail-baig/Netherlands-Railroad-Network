@@ -44,7 +44,7 @@ group def AutoStationSideRouteLockRelease():
     uncontrollable u_release_request;
 end
 
-group def DirectionLocker():
+group def DirectionLock():
 
     // Change the permitted direction of travel. Only permitted on blocks where there is no train.
     // Not performed directly on a single block however, but instead on a whole section.
@@ -78,9 +78,9 @@ group def CatenarySection():
 end
 
 group line_control:
-    b2thru6_dir_lock:   DirectionLocker();
-    b11thru14_dir_lock: DirectionLocker();
-    b19thru23_dir_lock: DirectionLocker();
+    b2thru6_dir_lock:   DirectionLock();
+    b11thru14_dir_lock: DirectionLock();
+    b19thru23_dir_lock: DirectionLock();
 
     b2thru6_dir_lock_auto_release:   AutoDirectionLockRelease();
     b11thru14_dir_lock_auto_release: AutoDirectionLockRelease();
@@ -132,7 +132,7 @@ group def StationSideLockingControls(StationSideRouteLock l; AutoStationSideRout
     svgout id station_side                                                   + "-release-btn-bg" attr "fill" value if l.route = NO_ROUTE: "lightgray" else "yellow" end;
 end
 
-group def DirectionLockControls(DirectionLocker l; AutoDirectionLockRelease r; DirectionLockGates g; alg int[1..24] leftmost_block_id, rightmost_block_id):
+group def DirectionLockControls(DirectionLock l; AutoDirectionLockRelease r; DirectionLockGates g; alg int[1..24] leftmost_block_id, rightmost_block_id):
     alg string prefix = "locked-dir-b" + <string>leftmost_block_id + "-b" + <string>rightmost_block_id + "-";
 
     svgin id prefix + "release-btn" event r.u_release_request;
