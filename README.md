@@ -11,7 +11,7 @@ Some notes about the simulation:
 
 - By clicking on a signal, a menu pops up that allows you to inject faults for
   that signal (break certain lamps). You have to close this menu before you can
-  select another signal to inject fault for.
+  select another signal to inject faults for.
 - In manual mode:
   + You can set turnout positions manually. To do this, ensure
     ensure that there is no station route that locks the turnout in place. Then
