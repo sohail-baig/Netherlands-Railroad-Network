@@ -3,6 +3,59 @@ svgfile "line24.svg";
 import "hybrid.cif";
 import "automatic_interlocking.cif";
 
+//----------------------------------------------------------------------------------------------------------------------
+// Stuff from the plant/requirements that we need to control the simulation (but that the hybrid model does not need).
+//----------------------------------------------------------------------------------------------------------------------
+
+group def AutoDirectionLockRelease():
+    uncontrollable u_release_request;
+end
+
+group def AutoStationSideRouteLockRelease():
+    uncontrollable u_release_request;
+end
+
+group def DirectionLock():
+    // Change the permitted direction of travel. Only permitted on blocks where there is no train.
+    // Not performed directly on a single block however, but instead on a whole section.
+    controllable c_lock_going_to_left, c_lock_going_to_right;
+
+    input DirectionOfTravel locked_direction;
+end
+
+group def CatenarySection():
+    uncontrollable u_trip;
+    controllable c_reclose;
+
+    input bool energized;
+end
+
+group line_control:
+    b2thru6_dir_lock:   DirectionLock();
+    b11thru14_dir_lock: DirectionLock();
+    b19thru23_dir_lock: DirectionLock();
+
+    b2thru6_dir_lock_auto_release:   AutoDirectionLockRelease();
+    b11thru14_dir_lock_auto_release: AutoDirectionLockRelease();
+    b19thru23_dir_lock_auto_release: AutoDirectionLockRelease();
+
+    b2thru6_dir_lock_controls:   DirectionLockControls(b2thru6_dir_lock,   b2thru6_dir_lock_auto_release,   gates.b2thru6,    2,  6);
+    b11thru14_dir_lock_controls: DirectionLockControls(b11thru14_dir_lock, b11thru14_dir_lock_auto_release, gates.b11thru14, 11, 14);
+    b19thru23_dir_lock_controls: DirectionLockControls(b19thru23_dir_lock, b19thru23_dir_lock_auto_release, gates.b19thru23, 19, 23);
+end
+
+enum StationSideRoute = OPEN_TO_TOP, TOP_TO_OPEN, OPEN_TO_BOTTOM, BOTTOM_TO_OPEN, NO_ROUTE;
+
+group def StationSideRouteLock():
+    controllable c_set_open_to_top, c_set_top_to_open, c_set_open_to_bottom, c_set_bottom_to_open, c_release;
+
+    input StationSideRoute route;
+end
+
+//----------------------------------------------------------------------------------------------------------------------
+// The simulation
+//----------------------------------------------------------------------------------------------------------------------
+
 func string aspect_svg_color(Aspect a; bool on):
     return if on:
         switch a:
@@ -36,24 +89,6 @@ func string dir_to_string(DirectionOfTravel dir):
     end;
 end
 
-group def AutoDirectionLockRelease():
-    uncontrollable u_release_request;
-end
-
-group def AutoStationSideRouteLockRelease():
-    uncontrollable u_release_request;
-end
-
-group def DirectionLock():
-
-    // Change the permitted direction of travel. Only permitted on blocks where there is no train.
-    // Not performed directly on a single block however, but instead on a whole section.
-    controllable c_lock_going_to_left, c_lock_going_to_right;
-
-    input DirectionOfTravel locked_direction;
-
-end
-
 func string ok_svg_color(bool ok):
     return if ok: "lime" else "red" end;
 end
@@ -68,27 +103,6 @@ end
 // Color of the road where it crosses the track: open, closing/opening, barriers down.
 func string road_color(bool barriers_up, barriers_down, lights_showing):
     return if barriers_down: "red" elif barriers_up and not lights_showing: "darkgray" else "orange" end;
-end
-
-group def CatenarySection():
-    uncontrollable u_trip;
-    controllable c_reclose;
-
-    input bool energized;
-end
-
-group line_control:
-    b2thru6_dir_lock:   DirectionLock();
-    b11thru14_dir_lock: DirectionLock();
-    b19thru23_dir_lock: DirectionLock();
-
-    b2thru6_dir_lock_auto_release:   AutoDirectionLockRelease();
-    b11thru14_dir_lock_auto_release: AutoDirectionLockRelease();
-    b19thru23_dir_lock_auto_release: AutoDirectionLockRelease();
-
-    b2thru6_dir_lock_controls:   DirectionLockControls(b2thru6_dir_lock,   b2thru6_dir_lock_auto_release,   gates.b2thru6,    2,  6);
-    b11thru14_dir_lock_controls: DirectionLockControls(b11thru14_dir_lock, b11thru14_dir_lock_auto_release, gates.b11thru14, 11, 14);
-    b19thru23_dir_lock_controls: DirectionLockControls(b19thru23_dir_lock, b19thru23_dir_lock_auto_release, gates.b19thru23, 19, 23);
 end
 
 group def TrainFaultInputs(Train t; alg int[1..2] train_id):
@@ -357,14 +371,6 @@ group line:
 
 end
 
-enum StationSideRoute = OPEN_TO_TOP, TOP_TO_OPEN, OPEN_TO_BOTTOM, BOTTOM_TO_OPEN, NO_ROUTE;
-
-group def StationSideRouteLock():
-    controllable c_set_open_to_top, c_set_top_to_open, c_set_open_to_bottom, c_set_bottom_to_open, c_release;
-
-    input StationSideRoute route;
-end
-
 group station_control:
 
     group a:
@@ -391,6 +397,8 @@ group station_control:
 
 end
 
+// We have a menu that opens when a signal is selected. The menu can then be used to make specific lamps of a signal
+// fail. A new signal can only be selected when the menu is first closed. We use channels to make this a bit more DRY.
 plant signal_selection:
 
     event int ch_select;

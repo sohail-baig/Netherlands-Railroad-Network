@@ -32,7 +32,8 @@ plant def Gate(event e; alg bool auto_ok):
         // A request left over from manual mode must not fire later by surprise.
         edge interlocking.toggle_mode do requested := false;
         // Time has passed, meaning that the request could not immediately be fulfilled. So we cancel it, because
-        // otherwise we get weird behavior.
+        // otherwise we get weird behavior (pending requests would get fulfilled when the controlling human user had
+        // already forgotten about it, or may not even desire it anymore).
         edge when interlocking.Manual and requested and time_since_request > 0 do requested := false;
 end
 
