@@ -37,13 +37,18 @@ enum TurnoutPosition = NORMAL, REVERSE, NOT_LOCKED;
 // Which train is on a block; 0 means no train. Our model has two two trains, hence int[0..2].
 type TrainId = int[0..2];
 
+// Summary of information on the train health/movement that are necessary for the blocks to properly interchange trains.
+// We cannot use lists here because that causes issues with data-based synthesis.
+type DirectionOfTravels = tuple(DirectionOfTravel2 t1, t2);
+type StoppedStatuses = tuple(bool t1, t2);
+
 //----------------------------------------------------------------------------------------------------------------------
 // Plants
 //----------------------------------------------------------------------------------------------------------------------
 
 plant def Block(alg bool is_energized;
-                alg trains.DirectionOfTravels train_dirs;
-                alg trains.StoppedStatuses trains_stopped;
+                alg DirectionOfTravels train_dirs;
+                alg StoppedStatuses trains_stopped;
                 alg TrainId initial_train_id, train_on_left_id, train_on_right_id;
                 alg bool left_offers_train, right_offers_train):
 
@@ -152,8 +157,10 @@ plant def Turnout():
 
 end
 
-const int section_count = 10;
-
+// The train's "health" model. The Block plant model keeps track of the position of the trains; this (Train) group of
+// plant models keeps track of the other aspects of the train: whether it has traction (the motors work) and its
+// brakes can release. The `drive` plant furthermore determines whether the train is standing in place or moving
+// in a certain direction.
 group def Train(alg DirectionOfTravel2 initial_dir):
 
     plant traction:
@@ -181,43 +188,36 @@ group def Train(alg DirectionOfTravel2 initial_dir):
             edge u_repaired goto Ok;
     end
 
-    // The driver only stops and turns around at the end of the line (at_buffer: standing at a station, facing the end).
     plant drive:
         controllable c_start, c_stop, c_reverse;
 
         disc DirectionOfTravel2 dir = initial_dir;
 
+        // The train is not moving.
         location Standing:
             initial;
             marked;
+            // We can only start moving when we have traction and the brakes are not applied.
             edge c_start when traction.Ok and brakes.Ok goto Running;
+            // The train may only reverse direction when it is standing still.
             edge c_reverse do dir := opposite_dir2(dir);
             edge brakes.u_fault, traction.u_fault;
 
+        // The train is moving in direction `dir`.
         location Running:
+            // We can come to a stop on request, when the brakes fail (they are applied on failure, just like in real
+            // life, when the brake line inadvertently loses pressure) or when we have no traction (the motors failed).
             edge c_stop, brakes.u_fault, traction.u_fault goto Standing;
     end
 
+    // In case the train is driving: the direction that it is driving in
+    // In case the train is standing still: the direction that it would start driving in
     alg DirectionOfTravel2 dir = drive.dir;
 
     // For the simulation
-    alg bool can_move    = not drive.Standing;
+    alg bool can_move    = drive.Running;
     alg bool traction_ok = traction.Ok;
     alg bool brakes_ok   = brakes.Ok;
-
-end
-
-
-group trains:
-
-    t1: Train(DIR2_RIGHT);
-    t2: Train(DIR2_LEFT);
-
-    type DirectionOfTravels = tuple(DirectionOfTravel2 t1, t2);
-    alg DirectionOfTravels dirs = (t1.dir, t2.dir);
-
-    type StoppedStatuses = tuple(bool t1, t2);
-    alg StoppedStatuses stopped = (t1.drive.Standing, t2.drive.Standing);
 
 end
 
@@ -243,6 +243,7 @@ end
 group def LevelCrossing():
 
     // Hardware health; each can be broken and repaired independently.
+
     plant lamp:
         uncontrollable u_fault, u_repaired;
 
@@ -329,6 +330,7 @@ group def LevelCrossing():
 
 end
 
+// One of the lamps of a signal. It can fail independently.
 plant def SignalLamp():
 
     controllable c_on, c_off;
@@ -351,6 +353,10 @@ plant def SignalLamp():
 
 end
 
+// A signal that has three lamps: red, yellow and green. At all times, at most one lamp is supposed to be on, but this
+// is a concern of the SignalController (in requirements.cif). Any invalid combination of lamps or no lamps being on
+// at all should be interpreted as the signal showing red (forbidding passing it), as we can see in the algebraic
+// variable `visible_aspect`.
 group def Signal():
 
     red:     SignalLamp();
@@ -369,94 +375,126 @@ group def Signal():
 
 end
 
+// The track installation.
 group line:
 
-    // TODO: Faycel's turnouts
-
+    // Catenary sections which can be tripped independently.
     cat_b1thru6:   CatenarySection();
     cat_station_a: CatenarySection();
     cat_b11thru14: CatenarySection();
     cat_station_b: CatenarySection();
     cat_b19thru24: CatenarySection();
 
-    // TrackSection parameters:
+    // Block parameters:
     //   (a) what directions the trains are driving in
-    //   (b) the ID of the train which is present on this section at the start of the model
-    //   (c) the ID of the train in the section to the left of this section
-    //   (d) the ID of the train in the section to the right of this section
-    //   (e) whether a train might arrive from the section to the left
-    //   (f) whether a train might arrive from the section to the right
-    b1:  Block(cat_b1thru6.Energized, trains.dirs, trains.stopped, 1, 0, b2.train_here, false, b2.offers_train_to_left);
-    b2:  Block(cat_b1thru6.Energized, trains.dirs, trains.stopped, 0, b1.train_here, b3.train_here, b1.offers_train_to_right, b3.offers_train_to_left);
-    b3:  Block(cat_b1thru6.Energized, trains.dirs, trains.stopped, 0, b2.train_here, b4.train_here, b2.offers_train_to_right, b4.offers_train_to_left);
-    b4:  Block(cat_b1thru6.Energized, trains.dirs, trains.stopped, 0, b3.train_here, b5.train_here, b3.offers_train_to_right, b5.offers_train_to_left);
-    b5:  Block(cat_b1thru6.Energized, trains.dirs, trains.stopped, 0, b4.train_here, b6.train_here, b4.offers_train_to_right, b6.offers_train_to_left);
-    b6:  Block(cat_b1thru6.Energized, trains.dirs, trains.stopped, 0, b5.train_here, if w1.pos = NOT_LOCKED: 0 else b7.train_here end, b5.offers_train_to_right, w1.pos != NOT_LOCKED and b7.offers_train_to_left);
-    b7:  Block(cat_station_a.Energized, trains.dirs, trains.stopped, 0,
-            b6.train_here,
-            switch w1.pos: case NORMAL: b8.train_here case REVERSE: b9.train_here else 0 end,
-            b6.offers_train_to_right,
-            switch w1.pos: case NORMAL: b8.offers_train_to_left case REVERSE: b9.offers_train_to_left else false end);
-    b8:  Block(cat_station_a.Energized, trains.dirs, trains.stopped, 0,
-            if w1.pos = NORMAL: b7.train_here else 0 end,
-            if w2.pos = NORMAL: b10.train_here else 0 end,
-            w1.pos = NORMAL and b7.offers_train_to_right,
-            w2.pos = NORMAL and b10.offers_train_to_left);
+    //   (b) the directions that the different trains are driving in (or would drive in)
+    //   (c) whether the different trains are standing still or moving in a certain direction (as (b) reports)
+    //   (d) the ID of the train which is present on this section at the start of the model run
+    //   (e) the ID of the train in the section to the left of this section
+    //   (f) the ID of the train in the section to the right of this section
+    //   (g) whether a train might arrive from the section to the left
+    //   (h) whether a train might arrive from the section to the right
+    b1:  Block(/* a */ cat_b1thru6.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 1,
+               /* e */ 0, /* f */ b2.train_here, /* g */ false, /* h */ b2.offers_train_to_left);
+    b2:  Block(/* a */ cat_b1thru6.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ b1.train_here, /* f */ b3.train_here, /* g */ b1.offers_train_to_right,
+               /* h */ b3.offers_train_to_left);
+    b3:  Block(/* a */ cat_b1thru6.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ b2.train_here,b4.train_here, b2.offers_train_to_right, b4.offers_train_to_left);
+    b4:  Block(/* a */ cat_b1thru6.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ b3.train_here, /* f */ b5.train_here, /* g */ b3.offers_train_to_right,
+               /* h */ b5.offers_train_to_left);
+    b5:  Block(/* a */ cat_b1thru6.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ b4.train_here, /* f */ b6.train_here, /* g */ b4.offers_train_to_right,
+               /* h */ b6.offers_train_to_left);
+    b6:  Block(/* a */ cat_b1thru6.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ b5.train_here, /* f */ if w1.pos = NOT_LOCKED: 0 else b7.train_here end,
+               /* g */ b5.offers_train_to_right, /* h */ w1.pos != NOT_LOCKED and b7.offers_train_to_left);
+    b7:  Block(/* a */ cat_station_a.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ b6.train_here,
+               /* f */ switch w1.pos: case NORMAL: b8.train_here case REVERSE: b9.train_here else 0 end,
+               /* g */ b6.offers_train_to_right,
+               /* h */ switch w1.pos: case NORMAL: b8.offers_train_to_left case REVERSE: b9.offers_train_to_left else false end);
+    b8:  Block(/* a */ cat_station_a.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ if w1.pos = NORMAL: b7.train_here else 0 end,
+               /* f */ if w2.pos = NORMAL: b10.train_here else 0 end,
+               /* g */ w1.pos = NORMAL and b7.offers_train_to_right,
+               /* h */ w2.pos = NORMAL and b10.offers_train_to_left);
     b9:  Block(cat_station_a.Energized, trains.dirs, trains.stopped, 0,
-            if w1.pos = REVERSE: b7.train_here else 0 end,
-            if w2.pos = REVERSE: b10.train_here else 0 end,
-            w1.pos = REVERSE and b7.offers_train_to_right,
-            w2.pos = REVERSE and b10.offers_train_to_left);
+               /* e */ if w1.pos = REVERSE: b7.train_here else 0 end,
+               /* f */ if w2.pos = REVERSE: b10.train_here else 0 end,
+               /* g */ w1.pos = REVERSE and b7.offers_train_to_right,
+               /* h */ w2.pos = REVERSE and b10.offers_train_to_left);
     b10: Block(cat_station_a.Energized, trains.dirs, trains.stopped, 0,
-            switch w2.pos: case NORMAL: b8.train_here case REVERSE: b9.train_here else 0 end,
-            b11.train_here,
-            switch w2.pos: case NORMAL: b8.offers_train_to_right case REVERSE: b9.offers_train_to_right else false end,
-            b11.offers_train_to_left);
-    b11: Block(cat_b11thru14.Energized, trains.dirs, trains.stopped, 0, if w2.pos = NOT_LOCKED: 0 else b10.train_here end, b12.train_here, w2.pos != NOT_LOCKED and b10.offers_train_to_right, b12.offers_train_to_left);
-    b12: Block(cat_b11thru14.Energized, trains.dirs, trains.stopped, 0, b11.train_here, b13.train_here, b11.offers_train_to_right, b13.offers_train_to_left);
-    b13: Block(cat_b11thru14.Energized, trains.dirs, trains.stopped, 0, b12.train_here, b14.train_here, b12.offers_train_to_right, b14.offers_train_to_left);
-    b14: Block(cat_b11thru14.Energized, trains.dirs, trains.stopped, 0, b13.train_here, if w3.pos = NOT_LOCKED: 0 else b15.train_here end, b13.offers_train_to_right, w3.pos != NOT_LOCKED and b15.offers_train_to_left);
-    b15: Block(cat_station_b.Energized, trains.dirs, trains.stopped, 0,
-            b14.train_here,
-            switch w3.pos: case NORMAL: b16.train_here case REVERSE: b17.train_here else 0 end,
-            b14.offers_train_to_right,
-            switch w3.pos: case NORMAL: b16.offers_train_to_left case REVERSE: b17.offers_train_to_left else false end);
-    b16: Block(cat_station_b.Energized, trains.dirs, trains.stopped, 0,
-            if w3.pos = NORMAL: b15.train_here else 0 end,
-            if w4.pos = NORMAL: b18.train_here else 0 end,
-            w3.pos = NORMAL and b15.offers_train_to_right,
-            w4.pos = NORMAL and b18.offers_train_to_left);
-    b17: Block(cat_station_b.Energized, trains.dirs, trains.stopped, 0,
-            if w3.pos = REVERSE: b15.train_here else 0 end,
-            if w4.pos = REVERSE: b18.train_here else 0 end,
-            w3.pos = REVERSE and b15.offers_train_to_right,
-            w4.pos = REVERSE and b18.offers_train_to_left);
-    b18: Block(cat_station_b.Energized, trains.dirs, trains.stopped, 0,
-            switch w4.pos: case NORMAL: b16.train_here case REVERSE: b17.train_here else 0 end,
-            b19.train_here,
-            switch w4.pos: case NORMAL: b16.offers_train_to_right case REVERSE: b17.offers_train_to_right else false end,
-            b19.offers_train_to_left);
-    b19: Block(cat_b19thru24.Energized, trains.dirs, trains.stopped, 0, if w4.pos = NOT_LOCKED: 0 else b18.train_here end, b20.train_here, w4.pos != NOT_LOCKED and b18.offers_train_to_right, b20.offers_train_to_left);
-    b20: Block(cat_b19thru24.Energized, trains.dirs, trains.stopped, 0, b19.train_here, b21.train_here, b19.offers_train_to_right, b21.offers_train_to_left);
-    b21: Block(cat_b19thru24.Energized, trains.dirs, trains.stopped, 0, b20.train_here, b22.train_here, b20.offers_train_to_right, b22.offers_train_to_left);
-    b22: Block(cat_b19thru24.Energized, trains.dirs, trains.stopped, 0, b21.train_here, b23.train_here, b21.offers_train_to_right, b23.offers_train_to_left);
-    b23: Block(cat_b19thru24.Energized, trains.dirs, trains.stopped, 0, b22.train_here, b24.train_here, b22.offers_train_to_right, b24.offers_train_to_left);
-    b24: Block(cat_b19thru24.Energized, trains.dirs, trains.stopped, 2, b23.train_here, 0, b23.offers_train_to_right, false);
+               /* e */ switch w2.pos: case NORMAL: b8.train_here case REVERSE: b9.train_here else 0 end,
+               /* f */ b11.train_here,
+               /* g */ switch w2.pos: case NORMAL: b8.offers_train_to_right case REVERSE: b9.offers_train_to_right else false end,
+               /* h */ b11.offers_train_to_left);
+    b11: Block(/* a */ cat_b11thru14.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ if w2.pos = NOT_LOCKED: 0 else b10.train_here end, /* f */ b12.train_here,
+               /* g */ w2.pos != NOT_LOCKED and b10.offers_train_to_right, /* h */ b12.offers_train_to_left);
+    b12: Block(/* a */ cat_b11thru14.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ b11.train_here, /* f */ b13.train_here, /* g */ b11.offers_train_to_right,
+               /* h */ b13.offers_train_to_left);
+    b13: Block(/* a */ cat_b11thru14.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ b12.train_here, /* f */ b14.train_here, /* g */ b12.offers_train_to_right,
+               /* h */ b14.offers_train_to_left);
+    b14: Block(/* a */ cat_b11thru14.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ b13.train_here, /* f */ if w3.pos = NOT_LOCKED: 0 else b15.train_here end,
+               /* g */ b13.offers_train_to_right, /* h */ w3.pos != NOT_LOCKED and b15.offers_train_to_left);
+    b15: Block(/* a */ cat_station_b.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ b14.train_here,
+               /* f */ switch w3.pos: case NORMAL: b16.train_here case REVERSE: b17.train_here else 0 end,
+               /* g */ b14.offers_train_to_right,
+               /* h */ switch w3.pos: case NORMAL: b16.offers_train_to_left case REVERSE: b17.offers_train_to_left else false end);
+    b16: Block(/* a */ cat_station_b.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ if w3.pos = NORMAL: b15.train_here else 0 end,
+               /* f */ if w4.pos = NORMAL: b18.train_here else 0 end,
+               /* g */ w3.pos = NORMAL and b15.offers_train_to_right,
+               /* h */ w4.pos = NORMAL and b18.offers_train_to_left);
+    b17: Block(/* a */ cat_station_b.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ if w3.pos = REVERSE: b15.train_here else 0 end,
+               /* f */ if w4.pos = REVERSE: b18.train_here else 0 end,
+               /* g */ w3.pos = REVERSE and b15.offers_train_to_right,
+               /* h */ w4.pos = REVERSE and b18.offers_train_to_left);
+    b18: Block(/* a */ cat_station_b.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ switch w4.pos: case NORMAL: b16.train_here case REVERSE: b17.train_here else 0 end,
+               /* f */ b19.train_here,
+               /* g */ switch w4.pos: case NORMAL: b16.offers_train_to_right case REVERSE: b17.offers_train_to_right else false end,
+               /* h */ b19.offers_train_to_left);
+    b19: Block(/* a */ cat_b19thru24.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ if w4.pos = NOT_LOCKED: 0 else b18.train_here end, /* f */ b20.train_here,
+               /* g */ w4.pos != NOT_LOCKED and b18.offers_train_to_right, /* h */ b20.offers_train_to_left);
+    b20: Block(/* a */ cat_b19thru24.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ b19.train_here, /* f */ b21.train_here, /* g */ b19.offers_train_to_right,
+               /* h */ b21.offers_train_to_left);
+    b21: Block(/* a */ cat_b19thru24.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ b20.train_here, /* f */ b22.train_here, /* g */ b20.offers_train_to_right,
+               /* h */ b22.offers_train_to_left);
+    b22: Block(/* a */ cat_b19thru24.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ b21.train_here, /* f */ b23.train_here, /* g */ b21.offers_train_to_right,
+               /* h */ b23.offers_train_to_left);
+    b23: Block(/* a */ cat_b19thru24.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 0,
+               /* e */ b22.train_here, /* f */ b24.train_here, /* g */ b22.offers_train_to_right,
+               /* h */ b24.offers_train_to_left);
+    b24: Block(/* a */ cat_b19thru24.Energized, /* b */ trains.dirs, /* c */ trains.stopped, /* d */ 2,
+               /* e */ b23.train_here, /* f */ 0, /* g */ b23.offers_train_to_right, /* h */ false);
 
-    w1: Turnout();
-    w2: Turnout();
-    w3: Turnout();
-    w4: Turnout();
+    // The four different turnouts
+    w1: Turnout(); // on the left  side of station A (b7)
+    w2: Turnout(); // on the right side of station A (b10)
+    w3: Turnout(); // on the left  side of station B (b15)
+    w4: Turnout(); // on the right side of station B (b18)
 
     // Signals pointing to the right
-    s11: Signal();
-    s12: Signal();
-    s13: Signal();
-    s14: Signal();
-    s15: Signal();
-    s16: Signal();
-    s18: Signal();
-    s19: Signal();
+    s11:  Signal();
+    s12:  Signal();
+    s13:  Signal();
+    s14:  Signal();
+    s15:  Signal();
+    s16:  Signal();
+    s18:  Signal();
+    s19:  Signal();
     s110: Signal();
     s111: Signal();
     s112: Signal();
@@ -472,14 +510,14 @@ group line:
     s123: Signal();
 
     // Signals pointing to the left
-    s21: Signal();
-    s22: Signal();
-    s23: Signal();
-    s24: Signal();
-    s25: Signal();
-    s26: Signal();
-    s28: Signal();
-    s29: Signal();
+    s21:  Signal();
+    s22:  Signal();
+    s23:  Signal();
+    s24:  Signal();
+    s25:  Signal();
+    s26:  Signal();
+    s28:  Signal();
+    s29:  Signal();
     s210: Signal();
     s211: Signal();
     s212: Signal();
@@ -494,6 +532,20 @@ group line:
     s222: Signal();
     s223: Signal();
 
+    // The level crossing.
     lc: LevelCrossing();
+
+end
+
+// The train status models (see the Train group def. above).
+group trains:
+
+    // Train 1 is initially placed on b1 facing b2 (to the right)
+    // Train 2 is initially placed on b24 facing b23 (to the left)
+    t1: Train(DIR2_RIGHT);
+    t2: Train(DIR2_LEFT);
+
+    alg DirectionOfTravels dirs = (t1.dir, t2.dir);
+    alg StoppedStatuses stopped = (t1.drive.Standing, t2.drive.Standing);
 
 end
