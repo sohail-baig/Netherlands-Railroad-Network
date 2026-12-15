@@ -1,7 +1,23 @@
 import "plant.cif";
 
+// The SignalController ensures that the Signal `phys` shows the appropriate aspect. If the next signal (see beautiful
+// ASCII art below) shows a red aspect, then `phys` must not show green, because the train driver should be informed
+// that s/he should prepare to come to a full stop. If next_visible shows yellow or green, then `phys` is allowed to
+// show green (full speed permitted). But for all of this, the following goes: the signal may only show yellow or green
+// when it is `enabled`. As we will see below (in the `line_control` group), a signal is "disabled" (perhaps another
+// term would be more appropriate) when the section that it guards is occupied, or when no appropriate route in/out of
+// a station has been locked, etc.
+//
+//   (prev block)  (block guarded by `phys`)          (next block)
+//   ============|===================================|=======
+//               --ooo (phys)                        --ooo (next signal)
+//
+// (see --ooo as a three-aspect signal on the right of the track, which a train going from the leftmost block
+// to the rightmost block must obey).
 group def SignalController(Signal phys; alg Aspect next_visible; alg bool enabled):
 
+    // See comment above. The aspect that we would ideally like to show, and can indeed show if all lamps are working.
+    // Fallback scenarios are listed below.
     alg Aspect desired_aspect =
         if enabled:
             if next_visible = RED:
@@ -18,8 +34,13 @@ group def SignalController(Signal phys; alg Aspect next_visible; alg bool enable
     requirement invariant phys.yellow.On => not phys.red.On    and not phys.green.On;
     requirement invariant phys.green.On  => not phys.red.On    and not phys.yellow.On;
 
-    alg bool red_should_be_on    = desired_aspect = RED    or (desired_aspect = YELLOW and phys.yellow.Failed) or (desired_aspect = GREEN and phys.green.Failed and phys.yellow.Failed);
+    // Red should be on iff red is the desired aspect or all (other) lamps have failed.
+    alg bool red_should_be_on    = desired_aspect = RED    or (desired_aspect = YELLOW and phys.yellow.Failed) or
+                                   (desired_aspect = GREEN and phys.green.Failed and phys.yellow.Failed);
+    // Yellow should be on iff the desired aspect is yellow or the desired aspect is green but the green lamp has
+    // failed.
     alg bool yellow_should_be_on = desired_aspect = YELLOW or (desired_aspect = GREEN  and phys.green.Failed);
+    // Green should be on iff the desired aspect is green.
     alg bool green_should_be_on  = desired_aspect = GREEN;
 
     // Not using state invariants here (e.g. requirement invariant red.On => red_should_be_on):
@@ -44,20 +65,68 @@ group def LevelCrossingController(LevelCrossing phys; alg bool approaching, on_c
 
 end
 
-group def TurnoutController(Turnout phys; Block sec; DirectionLock locker):
+group level_crossing_control:
+    lc: LevelCrossingController(line.lc, line.b11.train_dir = DIR_RIGHT or line.b13.train_dir = DIR_LEFT, line.b12.is_occupied);
+end
 
-    requirement locker.c_release needs sec.is_free;
+// Locks the only permissible driving direction on (a section of) the open line.
+// If no direction is locked, all signals on the open line assume their default aspect based on the occupancy of
+// the block that they guard and the next signal that follows (see SignalController above).
+requirement def DirectionLock():
 
-    requirement invariant phys.Released => locker.locked_direction = DIR_NONE;
+    controllable c_lock_going_to_left, c_lock_going_to_right, c_release;
+
+    disc DirectionOfTravel locked_direction = DIR_NONE;
+
+    location:
+        initial;
+        marked;
+        edge c_lock_going_to_left  when locked_direction  = DIR_NONE do locked_direction := DIR_LEFT;
+        edge c_lock_going_to_right when locked_direction  = DIR_NONE do locked_direction := DIR_RIGHT;
+        edge c_release             when locked_direction != DIR_NONE do locked_direction := DIR_NONE;
 
 end
 
+// Direction locks should be automatically released when at least one train has entered the direction-locked section
+// after the lock had been applied, and all trains have left the locked section subsequently.
+requirement def AutoDirectionLockRelease(DirectionLock l; event entered_from_left, entered_from_right):
+
+    uncontrollable u_release_request;
+
+    // No direction lock applied on the section (iff l.locked_direction = DIR_NONE).
+    location NotLocked:
+        initial;
+        marked;
+        edge l.c_lock_going_to_right, l.c_lock_going_to_left goto OnlyManualRelease;
+        edge entered_from_left, entered_from_right;
+        edge u_release_request;
+
+    // The section has been direction-locked, but no train has entered the section after the lock had been applied yet.
+    // If an explicit request for release comes in, we do try to release the direction lock as soon as possible.
+    location OnlyManualRelease:
+        marked;
+        edge entered_from_left, entered_from_right goto AutoRelease;
+        edge u_release_request goto AutoRelease;
+
+    // Try to release the direction lock as soon possible (when the locked section becomes free).
+    location AutoRelease:
+        marked;
+        edge entered_from_left, entered_from_right;
+        edge l.c_release goto NotLocked;
+        edge u_release_request;
+
+end
+
+// Direction locks and signal controllers. (The separation between this and station_control is a bit fuzzy.)
 group line_control:
 
-    b2thru6_dir_lock:   DirectionLock();
-    b11thru14_dir_lock: DirectionLock();
-    b19thru23_dir_lock: DirectionLock();
+    // Direction locks for sections of the open line
+    b2thru6_dir_lock:   DirectionLock(); // blocks b2-b6
+    b11thru14_dir_lock: DirectionLock(); // blocks b11-b14
+    b19thru23_dir_lock: DirectionLock(); // blocks b19-b23
 
+    // Automatic release of the direction locks listed above, parameterized with events describing trains entering at
+    // the left and the right of the guarded section.
     b2thru6_dir_lock_auto_release:   AutoDirectionLockRelease(b2thru6_dir_lock,   line.b2.c_train_entered_from_left,  line.b6.c_train_entered_from_right);
     b11thru14_dir_lock_auto_release: AutoDirectionLockRelease(b11thru14_dir_lock, line.b11.c_train_entered_from_left, line.b14.c_train_entered_from_right);
     b19thru23_dir_lock_auto_release: AutoDirectionLockRelease(b19thru23_dir_lock, line.b19.c_train_entered_from_left, line.b23.c_train_entered_from_right);
@@ -70,25 +139,24 @@ group line_control:
 
     // Inside the section a train must not count as 'stopped': a lock released around a standing train (a fault, a red
     // signal) could be set the other way and leave it facing an opposing train.
-    requirement b2thru6_dir_lock.c_release needs line.b2.is_free;
-    requirement b2thru6_dir_lock.c_release needs line.b3.is_free;
-    requirement b2thru6_dir_lock.c_release needs line.b4.is_free;
-    requirement b2thru6_dir_lock.c_release needs line.b5.is_free;
-    requirement b2thru6_dir_lock.c_release needs line.b6.is_free;
+    requirement b2thru6_dir_lock.c_release   needs line.b2.is_free  and line.b3.is_free  and line.b4.is_free  and line.b5.is_free  and line.b6.is_free;
+    requirement b11thru14_dir_lock.c_release needs line.b11.is_free and line.b12.is_free and line.b13.is_free and line.b14.is_free;
+    requirement b19thru23_dir_lock.c_release needs line.b19.is_free and line.b20.is_free and line.b21.is_free and line.b22.is_free and line.b23.is_free;
 
-    requirement b11thru14_dir_lock.c_release needs line.b11.is_free;
-    requirement b11thru14_dir_lock.c_release needs line.b12.is_free;
-    requirement b11thru14_dir_lock.c_release needs line.b13.is_free;
-    requirement b11thru14_dir_lock.c_release needs line.b14.is_free;
-
-    requirement b19thru23_dir_lock.c_release needs line.b19.is_free;
-    requirement b19thru23_dir_lock.c_release needs line.b20.is_free;
-    requirement b19thru23_dir_lock.c_release needs line.b21.is_free;
-    requirement b19thru23_dir_lock.c_release needs line.b22.is_free;
-    requirement b19thru23_dir_lock.c_release needs line.b23.is_free;
-
-    // Similar story to the one for b2thru6_dir_lock.
+    // Similar story to the one above for b2thru6_dir_lock.
     requirement b19thru23_dir_lock.c_release needs line.s223.visible_aspect != RED => (line.b24.is_free or line.b24.train_stopped);
+
+
+    // Instantiation of the `SignalController`s.
+    // This is all very repetitive. Some important points:
+    // - All signals guard a block (or two blocks (the turnout/switch and platform block), in case of station entrance
+    //   signals). This is the first clause in the third argument (`enabled`) of the SignalController.
+    // - All signals are aware of the signals that follow them (the second parameter of the SignalController, see
+    //   above). What signal this is exactly may depend on turnout position. If the turnout is not locked, we assume
+    //   that this is red.
+    // - Station entrance (s16, s210, s114 and s218) and departure signals (s18, s19, s28, s29, s116, s117, s216 and
+    //   s217) may only show an aspect other than red when an appropriate route is locked. See the `station_control`
+    //   group below.
 
     group to_left:
         s21:  SignalController(line.s21,  RED,                     line.b1.is_free);
@@ -145,8 +213,8 @@ group line_control:
         //   We require the section to the right of station B to be free, to make sure that the train going to the
         //   right (in the direction of b24) does not get eventually get stuck because there is a train in b24.
         alg bool free_to_right_of_station_b = line.b19.is_free and line.b20.is_free and line.b21.is_free and line.b22.is_free and line.b23.is_free and line.b24.is_free;
-        s117: SignalController(line.s117, line.s118.visible_aspect, line.b18.is_free and free_to_right_of_station_b and station_control.b.right_lock.route = BOTTOM_TO_OPEN); // implies dir. lock
-        s116: SignalController(line.s116, line.s118.visible_aspect, line.b18.is_free and free_to_right_of_station_b and station_control.b.right_lock.route = TOP_TO_OPEN);    // implies dir. lock
+        s117: SignalController(line.s117, line.s118.visible_aspect, line.b18.is_free and free_to_right_of_station_b and /* implies dir. lock */ station_control.b.right_lock.route = BOTTOM_TO_OPEN);
+        s116: SignalController(line.s116, line.s118.visible_aspect, line.b18.is_free and free_to_right_of_station_b and /* implies dir. lock */ station_control.b.right_lock.route = TOP_TO_OPEN);
         s114: SignalController(line.s114, switch line.w3:
             case Normal:  line.s116.visible_aspect
             case Reverse: line.s117.visible_aspect
@@ -160,8 +228,8 @@ group line_control:
         s112: SignalController(line.s112, line.s113.visible_aspect, line.b13.is_free and b11thru14_dir_lock.locked_direction != DIR_LEFT);
         s111: SignalController(line.s111, line.s112.visible_aspect, line.b12.is_free and line.lc.proven_closed and b11thru14_dir_lock.locked_direction != DIR_LEFT);
         s110: SignalController(line.s110, line.s111.visible_aspect, line.b11.is_free and b11thru14_dir_lock.locked_direction != DIR_LEFT);
-        s19:  SignalController(line.s19,  line.s110.visible_aspect, line.b10.is_free and station_control.a.right_lock.route = BOTTOM_TO_OPEN); // implies dir. lock
-        s18:  SignalController(line.s18,  line.s110.visible_aspect, line.b10.is_free and station_control.a.right_lock.route = TOP_TO_OPEN);    // implies dir. lock
+        s19:  SignalController(line.s19,  line.s110.visible_aspect, line.b10.is_free and /* implies dir. lock */ station_control.a.right_lock.route = BOTTOM_TO_OPEN);
+        s18:  SignalController(line.s18,  line.s110.visible_aspect, line.b10.is_free and /* implies dir. lock */ station_control.a.right_lock.route = TOP_TO_OPEN);
         s16:  SignalController(line.s16, switch line.w1:
             case Normal:  line.s18.visible_aspect
             case Reverse: line.s19.visible_aspect
@@ -179,8 +247,162 @@ group line_control:
     end
 end
 
-group level_crossing_control:
-    lc: LevelCrossingController(line.lc, line.b11.train_dir = DIR_RIGHT or line.b13.train_dir = DIR_LEFT, line.b12.is_occupied);
+// The different routes that can be configured on one side of a station.
+// OPEN refers to the open line; TOP to the topmost track and BOTTOM to the bottom-most track
+// of the station (in the visualization).
+enum StationSideRoute = OPEN_TO_TOP, TOP_TO_OPEN, OPEN_TO_BOTTOM, BOTTOM_TO_OPEN, NO_ROUTE;
+
+requirement def StationSideRouteLock():
+
+    controllable c_set_open_to_top, c_set_top_to_open, c_set_open_to_bottom, c_set_bottom_to_open, c_release;
+
+    disc StationSideRoute route = NO_ROUTE;
+
+    location:
+        initial;
+        marked;
+        edge c_set_open_to_top    when route  = NO_ROUTE do route := OPEN_TO_TOP;
+        edge c_set_top_to_open    when route  = NO_ROUTE do route := TOP_TO_OPEN;
+        edge c_set_open_to_bottom when route  = NO_ROUTE do route := OPEN_TO_BOTTOM;
+        edge c_set_bottom_to_open when route  = NO_ROUTE do route := BOTTOM_TO_OPEN;
+        edge c_release            when route != NO_ROUTE do route := NO_ROUTE;
+
+end
+
+// Automatic release of the route on one side of the station after it has been used by at least one train and
+// has subsequently become free (cf. the very similar AutoDirectionLockRelease above).
+requirement def AutoStationSideRouteLockRelease(StationSideRouteLock l; Block turnout_block):
+
+    uncontrollable u_release_request;
+
+    location NotLocked:
+        initial;
+        marked;
+        edge l.c_set_open_to_top, l.c_set_top_to_open, l.c_set_open_to_bottom, l.c_set_bottom_to_open goto OnlyManualRelease;
+        edge turnout_block.c_train_entered_from_left, turnout_block.c_train_entered_from_right;
+        edge u_release_request;
+
+    location OnlyManualRelease:
+        marked;
+        edge turnout_block.c_train_entered_from_left, turnout_block.c_train_entered_from_right goto AutoRelease;
+        edge u_release_request goto AutoRelease;
+
+    location AutoRelease:
+        marked;
+        edge turnout_block.c_train_entered_from_left, turnout_block.c_train_entered_from_right;
+        edge l.c_release goto NotLocked;
+        edge u_release_request;
+
+end
+
+// The interlocking mechanisms at the two stations. The direction locking mechanism for the open line section b11-b14
+// (line_control.b11thru14_dir_lock) is recognized by the interlocking mechanisms of both stations (and only allowed to
+// be released when no station has a route locked to this section of the open line, since otherwise trains may get stuck
+// on the station switches when exiting the station).
+group station_control:
+
+    group a:
+        left_lock:  StationSideRouteLock();
+        right_lock: StationSideRouteLock();
+
+        left_lock_auto_release:  AutoStationSideRouteLockRelease(left_lock,  line.b7);
+        right_lock_auto_release: AutoStationSideRouteLockRelease(right_lock, line.b10);
+
+        // Forbid setting routes that might allow two trains to end up on the same station track.
+        requirement invariant left_lock.route  = OPEN_TO_BOTTOM => right_lock.route != OPEN_TO_BOTTOM;
+        requirement invariant right_lock.route = OPEN_TO_BOTTOM => left_lock.route  != OPEN_TO_BOTTOM;
+        requirement invariant left_lock.route  = OPEN_TO_TOP    => right_lock.route != OPEN_TO_TOP;
+        requirement invariant right_lock.route = OPEN_TO_TOP    => left_lock.route  != OPEN_TO_TOP;
+
+        // The turnouts may only change position when no route is set that concerns them.
+        requirement line.w1.c_release needs left_lock.route  = NO_ROUTE;
+        requirement line.w2.c_release needs right_lock.route = NO_ROUTE;
+
+        // Route locking requirements. For routes leaving the station, we require the direction lock to be set in the
+        // appropriate direction so that trains do not get stuck on one of the station turnouts when leaving the
+        // station, being confronted with a red signal at the start of the open line.
+        requirement left_lock.c_set_open_to_top     needs line.w1.Normal;
+        requirement left_lock.c_set_top_to_open     needs line.w1.Normal and line_control.b2thru6_dir_lock.locked_direction = DIR_LEFT;
+        requirement left_lock.c_set_open_to_bottom  needs line.w1.Reverse;
+        requirement left_lock.c_set_bottom_to_open  needs line.w1.Reverse and line_control.b2thru6_dir_lock.locked_direction = DIR_LEFT;
+        requirement right_lock.c_set_open_to_top    needs line.w2.Normal;
+        requirement right_lock.c_set_top_to_open    needs line.w2.Normal and line_control.b11thru14_dir_lock.locked_direction = DIR_RIGHT;
+        requirement right_lock.c_set_open_to_bottom needs line.w2.Reverse;
+        requirement right_lock.c_set_bottom_to_open needs line.w2.Reverse and line_control.b11thru14_dir_lock.locked_direction = DIR_RIGHT;
+
+        // Only allow releasing the route lock when no train is on the turnout.
+        requirement left_lock.c_release needs line.b7.is_free;
+        // We do not want to confront a train entering the station with a red signal when the previous signal seen was green.
+        requirement left_lock.c_release needs (left_lock.route = OPEN_TO_TOP or left_lock.route = OPEN_TO_BOTTOM) => (line.b6.is_free or line.b6.train_stopped);
+        // Only allow releasing the route lock when no train is in the process of leaving/entering the station via the set route.
+        requirement left_lock.c_release needs left_lock.route = TOP_TO_OPEN => (line.b8.is_free or line.b8.train_stopped or line.s28.visible_aspect = RED);
+        requirement left_lock.c_release needs left_lock.route = BOTTOM_TO_OPEN => (line.b9.is_free or line.b9.train_stopped or line.s29.visible_aspect = RED);
+
+        // Only allow releasing the route lock when no train is on the turnout.
+        requirement right_lock.c_release needs line.b10.is_free;
+        // We do not want to confront a train entering the station with a red signal when the previous signal seen was green.
+        requirement right_lock.c_release needs (right_lock.route = OPEN_TO_TOP or right_lock.route = OPEN_TO_BOTTOM) => (line.b11.is_free or line.b11.train_stopped);
+        // Only allow releasing the route lock when no train is in the process of leaving/entering the station via the set route.
+        requirement right_lock.c_release needs right_lock.route = TOP_TO_OPEN => (line.b8.is_free or line.b8.train_stopped);
+        requirement right_lock.c_release needs right_lock.route = BOTTOM_TO_OPEN => (line.b9.is_free or line.b9.train_stopped);
+
+        requirement line_control.b2thru6_dir_lock.c_release needs left_lock.route != TOP_TO_OPEN;
+        requirement line_control.b2thru6_dir_lock.c_release needs left_lock.route != BOTTOM_TO_OPEN;
+        requirement line_control.b11thru14_dir_lock.c_release needs right_lock.route != TOP_TO_OPEN;
+        requirement line_control.b11thru14_dir_lock.c_release needs right_lock.route != BOTTOM_TO_OPEN;
+    end
+
+    group b:
+        left_lock:  StationSideRouteLock();
+        right_lock: StationSideRouteLock();
+
+        left_lock_auto_release:  AutoStationSideRouteLockRelease(left_lock,  line.b15);
+        right_lock_auto_release: AutoStationSideRouteLockRelease(right_lock, line.b18);
+
+        // Forbid setting routes that might allow two trains to end up on the same station track.
+        requirement invariant left_lock.route  = OPEN_TO_BOTTOM => right_lock.route != OPEN_TO_BOTTOM;
+        requirement invariant right_lock.route = OPEN_TO_BOTTOM => left_lock.route  != OPEN_TO_BOTTOM;
+        requirement invariant left_lock.route  = OPEN_TO_TOP    => right_lock.route != OPEN_TO_TOP;
+        requirement invariant right_lock.route = OPEN_TO_TOP    => left_lock.route  != OPEN_TO_TOP;
+
+        // The turnouts may only change position when no route is set that concerns them.
+        requirement line.w3.c_release needs left_lock.route  = NO_ROUTE;
+        requirement line.w4.c_release needs right_lock.route = NO_ROUTE;
+
+        // Route locking requirements. For routes leaving the station, we require the direction lock to be set in the
+        // appropriate direction so that trains do not get stuck on one of the station turnouts when leaving the
+        // station, being confronted with a red signal at the start of the open line.
+        requirement left_lock.c_set_open_to_top     needs line.w3.Normal;
+        requirement left_lock.c_set_top_to_open     needs line.w3.Normal and line_control.b11thru14_dir_lock.locked_direction = DIR_LEFT;
+        requirement left_lock.c_set_open_to_bottom  needs line.w3.Reverse;
+        requirement left_lock.c_set_bottom_to_open  needs line.w3.Reverse and line_control.b11thru14_dir_lock.locked_direction = DIR_LEFT;
+        requirement right_lock.c_set_open_to_top    needs line.w4.Normal;
+        requirement right_lock.c_set_top_to_open    needs line.w4.Normal and line_control.b19thru23_dir_lock.locked_direction = DIR_RIGHT;
+        requirement right_lock.c_set_open_to_bottom needs line.w4.Reverse;
+        requirement right_lock.c_set_bottom_to_open needs line.w4.Reverse and line_control.b19thru23_dir_lock.locked_direction = DIR_RIGHT;
+
+        // Only allow releasing the route lock when no train is on the turnout.
+        requirement left_lock.c_release needs line.b15.is_free; // the turnout
+        // We do not want to confront a train entering the station with a red signal when the previous signal seen was green.
+        requirement left_lock.c_release needs (left_lock.route = OPEN_TO_TOP or left_lock.route = OPEN_TO_BOTTOM) => (line.b14.is_free or line.b14.train_stopped);
+        // Only allow releasing the route lock when no train is in the process of leaving/entering the station via the set route.
+        requirement left_lock.c_release needs left_lock.route = TOP_TO_OPEN => (line.b16.is_free or line.b16.train_stopped);
+        requirement left_lock.c_release needs left_lock.route = BOTTOM_TO_OPEN => (line.b17.is_free or line.b17.train_stopped);
+
+        // Only allow releasing the route lock when no train is on the turnout.
+        requirement right_lock.c_release needs line.b18.is_free; // the turnout
+        // We do not want to confront a train entering the station with a red signal when the previous signal seen was green.
+        requirement right_lock.c_release needs (right_lock.route = OPEN_TO_TOP or right_lock.route = OPEN_TO_BOTTOM) => (line.b19.is_free or line.b19.train_stopped);
+        // Only allow releasing the route lock when no train is in the process of leaving/entering the station via the set route.
+        requirement right_lock.c_release needs right_lock.route = TOP_TO_OPEN => (line.b16.is_free or line.b16.train_stopped or line.s116.visible_aspect = RED);
+        requirement right_lock.c_release needs right_lock.route = BOTTOM_TO_OPEN => (line.b17.is_free or line.b17.train_stopped or line.s117.visible_aspect = RED);
+
+        requirement line_control.b11thru14_dir_lock.c_release needs left_lock.route  != TOP_TO_OPEN;
+        requirement line_control.b11thru14_dir_lock.c_release needs left_lock.route  != BOTTOM_TO_OPEN;
+        requirement line_control.b19thru23_dir_lock.c_release needs right_lock.route != TOP_TO_OPEN;
+        requirement line_control.b19thru23_dir_lock.c_release needs right_lock.route != BOTTOM_TO_OPEN;
+    end
+
 end
 
 group train_control:
@@ -192,12 +414,13 @@ group train_control:
     alg bool t2_needs_reverse =
         (line.b1.train_here  = 2 and line.b1.train_wholly_here  and trains.t2.dir = DIR2_LEFT) or
         (line.b24.train_here = 2 and line.b24.train_wholly_here and trains.t2.dir = DIR2_RIGHT);
-
     requirement trains.t1.drive.c_reverse needs t1_needs_reverse;
     requirement trains.t2.drive.c_reverse needs t2_needs_reverse;
+    // Make sure that we reverse before starting again when we are able (and thus must) reverse.
     requirement trains.t1.drive.c_start needs not t1_needs_reverse;
     requirement trains.t2.drive.c_start needs not t2_needs_reverse;
 
+    // Trains may not enter sections for which the guarding signal forbids this.
     group to_left:
         requirement line.s21.visible_aspect = RED disables line.b1.c_train_entered_from_right;
         requirement line.s22.visible_aspect = RED disables line.b2.c_train_entered_from_right;
@@ -240,170 +463,4 @@ group train_control:
         requirement line.s122.visible_aspect = RED disables line.b23.c_train_entered_from_left;
         requirement line.s123.visible_aspect = RED disables line.b24.c_train_entered_from_left;
     end
-end
-
-group station_control:
-
-    group a:
-        left_lock:  StationSideRouteLock();
-        right_lock: StationSideRouteLock();
-
-        left_lock_auto_release:  AutoStationSideRouteLockRelease(left_lock,  line.b7);
-        right_lock_auto_release: AutoStationSideRouteLockRelease(right_lock, line.b10);
-
-        requirement invariant left_lock.route  = OPEN_TO_BOTTOM => right_lock.route != OPEN_TO_BOTTOM;
-        requirement invariant right_lock.route = OPEN_TO_BOTTOM => left_lock.route  != OPEN_TO_BOTTOM;
-        requirement invariant left_lock.route  = OPEN_TO_TOP    => right_lock.route != OPEN_TO_TOP;
-        requirement invariant right_lock.route = OPEN_TO_TOP    => left_lock.route  != OPEN_TO_TOP;
-
-        requirement line.w1.c_release needs left_lock.route  = NO_ROUTE;
-        requirement line.w2.c_release needs right_lock.route = NO_ROUTE;
-
-        requirement left_lock.c_set_open_to_top    needs line.w1.Normal;
-        requirement left_lock.c_set_top_to_open    needs line.w1.Normal and line_control.b2thru6_dir_lock.locked_direction = DIR_LEFT;
-        requirement left_lock.c_set_open_to_bottom needs line.w1.Reverse;
-        requirement left_lock.c_set_bottom_to_open needs line.w1.Reverse and line_control.b2thru6_dir_lock.locked_direction = DIR_LEFT;
-
-        requirement right_lock.c_set_open_to_top    needs line.w2.Normal;
-        requirement right_lock.c_set_top_to_open    needs line.w2.Normal and line_control.b11thru14_dir_lock.locked_direction = DIR_RIGHT;
-        requirement right_lock.c_set_open_to_bottom needs line.w2.Reverse;
-        requirement right_lock.c_set_bottom_to_open needs line.w2.Reverse and line_control.b11thru14_dir_lock.locked_direction = DIR_RIGHT;
-
-        requirement left_lock.c_release needs line.b7.is_free; // the turnout
-        requirement left_lock.c_release needs (left_lock.route = OPEN_TO_TOP or left_lock.route = OPEN_TO_BOTTOM) => (line.b6.is_free or line.b6.train_stopped);
-        requirement left_lock.c_release needs left_lock.route = TOP_TO_OPEN => (line.b8.is_free or line.b8.train_stopped or line.s28.visible_aspect = RED);
-        requirement left_lock.c_release needs left_lock.route = BOTTOM_TO_OPEN => (line.b9.is_free or line.b9.train_stopped or line.s29.visible_aspect = RED);
-        requirement right_lock.c_release needs line.b10.is_free; // the turnout
-        requirement right_lock.c_release needs (right_lock.route = OPEN_TO_TOP or right_lock.route = OPEN_TO_BOTTOM) => (line.b11.is_free or line.b11.train_stopped);
-        requirement right_lock.c_release needs right_lock.route = TOP_TO_OPEN => (line.b8.is_free or line.b8.train_stopped);
-        requirement right_lock.c_release needs right_lock.route = BOTTOM_TO_OPEN => (line.b9.is_free or line.b9.train_stopped);
-
-        requirement line_control.b2thru6_dir_lock.c_release needs left_lock.route != TOP_TO_OPEN;
-        requirement line_control.b2thru6_dir_lock.c_release needs left_lock.route != BOTTOM_TO_OPEN;
-        requirement line_control.b11thru14_dir_lock.c_release needs right_lock.route != TOP_TO_OPEN;
-        requirement line_control.b11thru14_dir_lock.c_release needs right_lock.route != BOTTOM_TO_OPEN;
-    end
-
-    group b:
-        left_lock:  StationSideRouteLock();
-        right_lock: StationSideRouteLock();
-
-        left_lock_auto_release:  AutoStationSideRouteLockRelease(left_lock,  line.b15);
-        right_lock_auto_release: AutoStationSideRouteLockRelease(right_lock, line.b18);
-
-        requirement invariant left_lock.route  = OPEN_TO_BOTTOM => right_lock.route != OPEN_TO_BOTTOM;
-        requirement invariant right_lock.route = OPEN_TO_BOTTOM => left_lock.route  != OPEN_TO_BOTTOM;
-        requirement invariant left_lock.route  = OPEN_TO_TOP    => right_lock.route != OPEN_TO_TOP;
-        requirement invariant right_lock.route = OPEN_TO_TOP    => left_lock.route  != OPEN_TO_TOP;
-
-        requirement line.w3.c_release needs left_lock.route  = NO_ROUTE;
-        requirement line.w4.c_release needs right_lock.route = NO_ROUTE;
-
-        requirement left_lock.c_set_open_to_top    needs line.w3.Normal;
-        requirement left_lock.c_set_top_to_open    needs line.w3.Normal and line_control.b11thru14_dir_lock.locked_direction = DIR_LEFT;
-        requirement left_lock.c_set_open_to_bottom needs line.w3.Reverse;
-        requirement left_lock.c_set_bottom_to_open needs line.w3.Reverse and line_control.b11thru14_dir_lock.locked_direction = DIR_LEFT;
-
-        requirement right_lock.c_set_open_to_top    needs line.w4.Normal;
-        requirement right_lock.c_set_top_to_open    needs line.w4.Normal and line_control.b19thru23_dir_lock.locked_direction = DIR_RIGHT;
-        requirement right_lock.c_set_open_to_bottom needs line.w4.Reverse;
-        requirement right_lock.c_set_bottom_to_open needs line.w4.Reverse and line_control.b19thru23_dir_lock.locked_direction = DIR_RIGHT;
-
-        requirement left_lock.c_release needs line.b15.is_free; // the turnout
-        requirement left_lock.c_release needs (left_lock.route = OPEN_TO_TOP or left_lock.route = OPEN_TO_BOTTOM) => (line.b14.is_free or line.b14.train_stopped);
-        requirement left_lock.c_release needs left_lock.route = TOP_TO_OPEN => (line.b16.is_free or line.b16.train_stopped);
-        requirement left_lock.c_release needs left_lock.route = BOTTOM_TO_OPEN => (line.b17.is_free or line.b17.train_stopped);
-        requirement right_lock.c_release needs line.b18.is_free; // the turnout
-        requirement right_lock.c_release needs (right_lock.route = OPEN_TO_TOP or right_lock.route = OPEN_TO_BOTTOM) => (line.b19.is_free or line.b19.train_stopped);
-        requirement right_lock.c_release needs right_lock.route = TOP_TO_OPEN => (line.b16.is_free or line.b16.train_stopped or line.s116.visible_aspect = RED);
-        requirement right_lock.c_release needs right_lock.route = BOTTOM_TO_OPEN => (line.b17.is_free or line.b17.train_stopped or line.s117.visible_aspect = RED);
-
-        requirement line_control.b11thru14_dir_lock.c_release needs left_lock.route  != TOP_TO_OPEN;
-        requirement line_control.b11thru14_dir_lock.c_release needs left_lock.route  != BOTTOM_TO_OPEN;
-        requirement line_control.b19thru23_dir_lock.c_release needs right_lock.route != TOP_TO_OPEN;
-        requirement line_control.b19thru23_dir_lock.c_release needs right_lock.route != BOTTOM_TO_OPEN;
-    end
-
-end
-
-requirement def DirectionLock():
-
-    controllable c_lock_going_to_left, c_lock_going_to_right, c_release;
-
-    disc DirectionOfTravel locked_direction = DIR_NONE;
-
-    location:
-        initial;
-        marked;
-        edge c_lock_going_to_left  when locked_direction  = DIR_NONE do locked_direction := DIR_LEFT;
-        edge c_lock_going_to_right when locked_direction  = DIR_NONE do locked_direction := DIR_RIGHT;
-        edge c_release             when locked_direction != DIR_NONE do locked_direction := DIR_NONE;
-
-end
-
-enum StationSideRoute = OPEN_TO_TOP, TOP_TO_OPEN, OPEN_TO_BOTTOM, BOTTOM_TO_OPEN, NO_ROUTE;
-
-requirement def StationSideRouteLock():
-
-    controllable c_set_open_to_top, c_set_top_to_open, c_set_open_to_bottom, c_set_bottom_to_open, c_release;
-
-    disc StationSideRoute route = NO_ROUTE;
-
-    location:
-        initial;
-        marked;
-        edge c_set_open_to_top    when route  = NO_ROUTE do route := OPEN_TO_TOP;
-        edge c_set_top_to_open    when route  = NO_ROUTE do route := TOP_TO_OPEN;
-        edge c_set_open_to_bottom when route  = NO_ROUTE do route := OPEN_TO_BOTTOM;
-        edge c_set_bottom_to_open when route  = NO_ROUTE do route := BOTTOM_TO_OPEN;
-        edge c_release            when route != NO_ROUTE do route := NO_ROUTE;
-
-end
-
-requirement def AutoDirectionLockRelease(DirectionLock l; event entered_from_left, entered_from_right):
-
-    uncontrollable u_release_request;
-
-    location NotLocked:
-        initial;
-        marked;
-        edge l.c_lock_going_to_right, l.c_lock_going_to_left goto OnlyManualRelease;
-        edge entered_from_left, entered_from_right;
-        edge u_release_request;
-
-    location OnlyManualRelease:
-        marked;
-        edge entered_from_left, entered_from_right goto AutoRelease;
-        edge u_release_request goto AutoRelease;
-
-    location AutoRelease:
-        marked;
-        edge entered_from_left, entered_from_right;
-        edge l.c_release goto NotLocked;
-        edge u_release_request;
-
-end
-
-requirement def AutoStationSideRouteLockRelease(StationSideRouteLock l; Block turnout_block):
-
-    uncontrollable u_release_request;
-
-    location NotLocked:
-        initial;
-        marked;
-        edge l.c_set_open_to_top, l.c_set_top_to_open, l.c_set_open_to_bottom, l.c_set_bottom_to_open goto OnlyManualRelease;
-        edge turnout_block.c_train_entered_from_left, turnout_block.c_train_entered_from_right;
-        edge u_release_request;
-
-    location OnlyManualRelease:
-        marked;
-        edge turnout_block.c_train_entered_from_left, turnout_block.c_train_entered_from_right goto AutoRelease;
-        edge u_release_request goto AutoRelease;
-
-    location AutoRelease:
-        marked;
-        edge turnout_block.c_train_entered_from_left, turnout_block.c_train_entered_from_right;
-        edge l.c_release goto NotLocked;
-        edge u_release_request;
-
 end
