@@ -30,6 +30,18 @@ group def CatenarySection():
     input bool energized;
 end
 
+enum StationSideRoute = OPEN_TO_TOP, TOP_TO_OPEN, OPEN_TO_BOTTOM, BOTTOM_TO_OPEN, NO_ROUTE;
+
+group def StationSideRouteLock():
+    controllable c_set_open_to_top, c_set_top_to_open, c_set_open_to_bottom, c_set_bottom_to_open, c_release;
+
+    input StationSideRoute route;
+end
+
+//----------------------------------------------------------------------------------------------------------------------
+// The simulation
+//----------------------------------------------------------------------------------------------------------------------
+
 group line_control:
     b2thru6_dir_lock:   DirectionLock();
     b11thru14_dir_lock: DirectionLock();
@@ -43,18 +55,6 @@ group line_control:
     b11thru14_dir_lock_controls: DirectionLockControls(b11thru14_dir_lock, b11thru14_dir_lock_auto_release, gates.b11thru14, 11, 14);
     b19thru23_dir_lock_controls: DirectionLockControls(b19thru23_dir_lock, b19thru23_dir_lock_auto_release, gates.b19thru23, 19, 23);
 end
-
-enum StationSideRoute = OPEN_TO_TOP, TOP_TO_OPEN, OPEN_TO_BOTTOM, BOTTOM_TO_OPEN, NO_ROUTE;
-
-group def StationSideRouteLock():
-    controllable c_set_open_to_top, c_set_top_to_open, c_set_open_to_bottom, c_set_bottom_to_open, c_release;
-
-    input StationSideRoute route;
-end
-
-//----------------------------------------------------------------------------------------------------------------------
-// The simulation
-//----------------------------------------------------------------------------------------------------------------------
 
 func string aspect_svg_color(Aspect a; bool on):
     return if on:
@@ -154,8 +154,8 @@ group def DirectionLockControls(DirectionLock l; AutoDirectionLockRelease r; Dir
     svgin id prefix + "right-btn"   event g.lock_right.click;
 
     svgout id prefix + "release-btn-bg" attr "fill" value if l.locked_direction = DIR_NONE: "lightgray" else "yellow" end;
-    svgout id prefix + "left-btn-bg"    attr "fill" value switch l.locked_direction: case DIR_NONE: "yellow" case DIR_LEFT:  "lime" else "yellow" end;
-    svgout id prefix + "right-btn-bg"   attr "fill" value switch l.locked_direction: case DIR_NONE: "yellow" case DIR_RIGHT: "lime" else "yellow" end;
+    svgout id prefix + "left-btn-bg"    attr "fill" value switch l.locked_direction: case DIR_NONE: "yellow" case DIR_LEFT:  "lime" else "lightgray" end;
+    svgout id prefix + "right-btn-bg"   attr "fill" value switch l.locked_direction: case DIR_NONE: "yellow" case DIR_RIGHT: "lime" else "lightgray" end;
 end
 
 group def TurnoutControls(Turnout w; TurnoutGates g; alg int[1..4] turnout_id):
